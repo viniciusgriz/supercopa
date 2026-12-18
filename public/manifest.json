@@ -1,0 +1,16 @@
+{
+  "name": "Supercopa Racha · Central oficial",
+  "short_name": "Supercopa",
+  "description": "Placar ao vivo, classificação, mata-mata e estatísticas da Supercopa Racha.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05091C",
+  "theme_color": "#05091C",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

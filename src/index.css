@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { -webkit-tap-highlight-color: transparent; }
+body {
+  @apply bg-midnight text-prata font-sans antialiased;
+  background-image: radial-gradient(1200px 500px at 50% -200px, rgba(66,56,209,0.35), transparent 70%);
+  background-attachment: fixed;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.metal { background: linear-gradient(135deg, #f3f6fb 0%, #c5cedd 45%, #8d98ad 55%, #e7ecf4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+input, select, textarea { @apply bg-ink border border-line rounded-xl px-3 py-2.5 text-white outline-none focus:border-violeta w-full; font-size: 16px; }
+label > span { @apply text-xs text-prata/70 block mb-1; }
+.btn { @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition disabled:opacity-40; }
+.btn-primary { @apply btn bg-eletrico text-white hover:bg-violeta; }
+.btn-ghost { @apply btn bg-ink border border-line text-white hover:border-violeta; }
+.btn-danger { @apply btn bg-red-600/90 text-white; }
+.prose-sc h2 { @apply font-display font-black italic uppercase text-white text-lg mt-6 mb-2; }
+.prose-sc p { @apply my-2 leading-relaxed; }
+.prose-sc ul { @apply list-disc pl-5 space-y-1; }
