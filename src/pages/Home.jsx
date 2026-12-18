@@ -1,57 +1,64 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, MapPin, Trophy } from 'lucide-react'
+import { BarChart3, CalendarDays, Clock3, Crown, MapPin, Newspaper, Radio, Star, Trophy } from 'lucide-react'
 import { useData, useEdition } from '../lib/store'
-import { bracket, isDone, isLive, matchOrder, ranking } from '../lib/compute'
-import { fmtDate } from '../lib/format'
-import { Avatar, Card, Countdown, Crest, Empty, MatchRow, SectionTitle, StandingsTable, ZoneLegend } from '../components/ui'
+import { bracket, isDone, isLive, KNOCKOUT, matchOrder, ranking } from '../lib/compute'
+import { fmtDate, fmtTime } from '../lib/format'
+import { Avatar, Countdown, Crest, Empty, GroupsCard, MatchLine, matchMeta, Panel, StandingsTable, teamLabel, UnderTabs, ZoneLegend } from '../components/ui'
 import Pitch from '../components/Pitch'
 import { SponsorWall } from './parts'
+import { HallStrip } from './History'
 
 export default function Home() {
   const { data, settings } = useData()
   const ed = useEdition()
-  const { edition, matches, events, teamById, table, stats } = ed
+  const { edition, matches, events, teamById, table, stats, teams } = ed
+  const sorted = [...matches].sort(matchOrder)
+  const rounds = [...new Set(sorted.filter((m) => m.phase === 'grupos').map((m) => m.round))].filter((r) => r != null).sort((a, b) => a - b)
+  const firstOpen = rounds.find((r) => sorted.some((m) => m.phase === 'grupos' && m.round === r && !isDone(m)))
+  const [tab, setTab] = useState(null)
   if (!edition) return <Empty>Nenhuma edição cadastrada ainda.</Empty>
 
-  const sorted = [...matches].sort(matchOrder)
   const live = sorted.filter(isLive)
   const done = sorted.filter(isDone)
-  const next = sorted.filter((m) => m.status === 'agendado').slice(0, 4)
-  const last = done.slice(-4).reverse()
   const progress = matches.length ? Math.round((done.length / matches.length) * 100) : 0
   const started = (edition.starts_at && Date.parse(edition.starts_at) <= Date.now()) || matches.some((m) => isLive(m) || isDone(m))
   const slots = new Map(bracket({ matches, table, events }).map((b) => [b.match.id, b]))
-  const row = (m) => {
+  const line = (m) => {
     const b = slots.get(m.id)
-    return <MatchRow key={m.id} match={m} teamById={teamById} events={events} homeId={m.home_team_id || b?.home.teamId} awayId={m.away_team_id || b?.away.teamId}
+    return <MatchLine key={m.id} match={m} teamById={teamById} events={events} meta={matchMeta(m)}
+      homeId={m.home_team_id || b?.home.teamId} awayId={m.away_team_id || b?.away.teamId}
       provisional={{ home: !m.home_team_id && b?.home.provisional, away: !m.away_team_id && b?.away.provisional }} />
   }
+  const current = tab ?? (firstOpen != null ? `r${firstOpen}` : rounds.length ? 'mm' : 'r1')
+  const tabMatches = current === 'mm' ? sorted.filter((m) => KNOCKOUT.includes(m.phase)) : sorted.filter((m) => m.phase === 'grupos' && `r${m.round}` === current)
+  const groups = [...new Set(teams.map((t) => t.group_label).filter(Boolean))].sort()
 
   const leaders = [['G', 'Gols'], ['A', 'Assistências'], ['GA', 'Gols + assist.']].map(([k, l]) => ({ k, l, list: ranking(stats, k).slice(0, 3) }))
   const selection = data.selections.filter((s) => s.edition_id === edition.id && s.published).sort((a, b) => (b.round || 0) - (a.round || 0) || b.created_at.localeCompare(a.created_at))[0]
   const news = data.news.filter((n) => n.published).sort((a, b) => (b.pinned - a.pinned) || b.published_at.localeCompare(a.published_at)).slice(0, 3)
   const social = settings.social || {}
+  const dateLine = edition.starts_at ? `${fmtDate(edition.starts_at, { day: 'numeric' })} e ${fmtDate(edition.ends_at || edition.starts_at, { day: 'numeric', month: 'long' })}` : 'Data a definir'
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* capa */}
-      <section className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-royal via-ink to-midnight p-5 sm:p-8">
-        <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-eletrico/30 blur-3xl" />
-        <div className="relative flex flex-col sm:flex-row gap-5 sm:items-center">
-          <img src="./logo.png" alt="Supercopa Racha" className="w-28 h-28 sm:w-36 sm:h-36 drop-shadow-2xl" />
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs uppercase tracking-[0.25em] text-violeta font-semibold">Edição atual</p>
-              <h1 className="font-display font-black italic uppercase text-3xl sm:text-4xl leading-none metal">{edition.subtitle || edition.name}</h1>
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-prata/80">
-              <span className="flex items-center gap-1.5"><CalendarDays size={15} />{edition.starts_at ? `${fmtDate(edition.starts_at, { day: 'numeric' })} e ${fmtDate(edition.ends_at || edition.starts_at, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Data a definir'}</span>
-              {edition.venue && <span className="flex items-center gap-1.5"><MapPin size={15} />{edition.venue}{edition.city ? ` · ${edition.city}` : ''}</span>}
-            </div>
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 min-h-[300px] sm:min-h-[340px] bg-[#0b0a3a]">
+        <img src="./arte/trofeu.jpg" alt="" className="absolute right-[-42%] sm:right-[-4%] top-0 h-full w-auto max-w-none object-cover [mask-image:linear-gradient(to_left,black_55%,transparent_95%)]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070b2b] via-[#070b2b]/70 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070b2b] to-transparent" />
+        <div className="relative p-5 sm:p-8 flex flex-col gap-3 h-full">
+          <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-violeta"><span className="w-5 h-0.5 bg-violeta" />{edition.subtitle || edition.name}</p>
+          <h1 className="font-display font-black italic uppercase text-white text-[2.6rem] sm:text-6xl leading-[0.9] tracking-tight drop-shadow-xl">Supercopa<br />Racha</h1>
+          <div className="space-y-1 text-sm text-prata/90">
+            <p className="flex items-center gap-2"><CalendarDays size={15} className="text-prata/70" />{dateLine}</p>
+            {edition.venue && <p className="flex items-center gap-2"><MapPin size={15} className="text-prata/70" />{edition.venue}</p>}
+          </div>
+          <div className="mt-2">
             {!started && edition.starts_at ? <Countdown target={edition.starts_at} /> : (
-              <div className="max-w-sm">
-                <div className="flex justify-between text-xs text-prata/70 mb-1"><span>Progresso do campeonato</span><span>{done.length}/{matches.length} jogos</span></div>
-                <div className="h-2 rounded-full bg-midnight/70 overflow-hidden"><div className="h-full bg-gradient-to-r from-eletrico to-violeta" style={{ width: `${progress}%` }} /></div>
+              <div className="max-w-xs">
+                <div className="flex justify-between text-xs text-prata/70 mb-1"><span>{live.length ? 'Rolando agora' : 'Progresso'}</span><span>{done.length}/{matches.length} jogos</span></div>
+                <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-eletrico to-violeta" style={{ width: `${progress}%` }} /></div>
               </div>
             )}
           </div>
@@ -59,82 +66,84 @@ export default function Home() {
       </section>
 
       {live.length > 0 && (
-        <section>
-          <SectionTitle>Ao vivo agora</SectionTitle>
-          <Card className="divide-y divide-line/70 border-red-500/40">{live.map(row)}</Card>
-        </section>
+        <Panel icon={Radio} title="Ao vivo agora" className="border-red-500/40" bodyClass="divide-y divide-line/60">
+          {live.map(line)}
+        </Panel>
       )}
 
-      <div className="grid md:grid-cols-2 gap-8">
-        <section>
-          <SectionTitle to="/partidas">Próximos jogos</SectionTitle>
-          <Card className="divide-y divide-line/70">
-            {next.length ? next.map(row) : <Empty>Sem jogos agendados.</Empty>}
-          </Card>
-        </section>
-        <section>
-          <SectionTitle to="/partidas">Últimos resultados</SectionTitle>
-          <Card className="divide-y divide-line/70">
-            {last.length ? last.map(row) : <Empty>Os resultados aparecem aqui assim que a bola rolar.</Empty>}
-          </Card>
-        </section>
+      <div className="grid md:grid-cols-2 gap-4 items-start">
+        <Panel icon={CalendarDays} title={done.length && !sorted.some((m) => m.status === 'agendado') ? 'Partidas' : 'Próximas partidas'} to="/partidas">
+          <UnderTabs className="px-2" value={current} onChange={setTab}
+            tabs={[...rounds.map((r) => ({ value: `r${r}`, label: `${r}ª rodada` })), ...(sorted.some((m) => KNOCKOUT.includes(m.phase)) ? [{ value: 'mm', label: 'Mata-mata' }] : [])]} />
+          <div className="divide-y divide-line/50">{tabMatches.length ? tabMatches.map(line) : <Empty>Sem jogos nesta rodada.</Empty>}</div>
+          {edition.starts_at && !started && <p className="flex items-center justify-center gap-1.5 text-xs text-prata/60 border-t border-line/60 py-3"><Clock3 size={13} />Abertura prevista para {fmtDate(edition.starts_at, { day: '2-digit', month: '2-digit' })} às {fmtTime(edition.starts_at)}</p>}
+        </Panel>
+
+        <Panel icon={BarChart3} title="Classificação geral" to="/classificacao" action="Ver completa">
+          <StandingsTable table={table} format={edition.format} compact />
+          <ZoneLegend format={edition.format} />
+        </Panel>
       </div>
 
-      <section>
-        <SectionTitle to="/classificacao">Classificação geral</SectionTitle>
-        <Card><StandingsTable table={table} format={edition.format} compact /><ZoneLegend format={edition.format} /></Card>
-      </section>
+      <div className="grid md:grid-cols-2 gap-4 items-start">
+        <GroupsCard teams={teams} groups={groups} />
+        <Panel icon={Trophy} title="O campeonato" to="/regulamento" action="Regulamento" bodyClass="px-4 pb-4 space-y-3 text-[15px] text-prata/90">
+          <p className="flex items-center gap-3"><CalendarDays size={17} className="text-prata/60" />{edition.starts_at ? fmtDate(edition.starts_at, { day: 'numeric' }) + ' e ' + fmtDate(edition.ends_at || edition.starts_at, { day: 'numeric', month: 'long', year: 'numeric' }) : 'Data a definir'}</p>
+          {edition.starts_at && <p className="flex items-center gap-3"><Clock3 size={17} className="text-prata/60" />Abertura prevista às {fmtTime(edition.starts_at)}</p>}
+          {edition.venue && <p className="flex items-center gap-3"><MapPin size={17} className="text-prata/60" />{edition.venue}{edition.city ? ` · ${edition.city}` : ''}</p>}
+          <p className="flex items-center gap-3"><Crown size={17} className="text-prata/60" />{teams.length} equipes · {ed.rosters.length} atletas · {matches.length} jogos</p>
+        </Panel>
+      </div>
 
-      <section>
-        <SectionTitle to="/estatisticas">Destaques individuais</SectionTitle>
-        <div className="grid sm:grid-cols-3 gap-3">
+      {stats.some((x) => x.G || x.A) && <Panel icon={Star} title="Destaques individuais" to="/estatisticas">
+        <div className="grid sm:grid-cols-3 gap-px bg-line/40">
           {leaders.map(({ k, l, list }) => (
-            <Card key={k} className="p-4">
-              <p className="text-xs uppercase tracking-widest text-prata/60 mb-3">{l}</p>
+            <div key={k} className="bg-card px-4 py-3">
+              <p className="text-[11px] uppercase tracking-widest text-prata/55 mb-2">{l}</p>
               {list.length ? list.map((s) => (
                 <Link to={`/jogador/${s.pid}`} key={s.pid} className="flex items-center gap-3 py-1.5">
                   <span className="w-4 text-prata/60 text-sm">{s.pos}</span>
                   <Avatar player={s.player} size={34} />
                   <div className="min-w-0 flex-1">
                     <p className="text-white text-sm truncate">{s.player.name}</p>
-                    <p className="text-[11px] text-prata/60 flex items-center gap-1"><Crest team={teamById.get(s.roster?.team_id)} size={12} />{teamById.get(s.roster?.team_id)?.name}</p>
+                    <p className="text-[11px] text-prata/60 flex items-center gap-1"><Crest team={teamById.get(s.roster?.team_id)} size={13} />{teamLabel(teamById.get(s.roster?.team_id))}</p>
                   </div>
                   <span className="font-display font-black text-xl text-white">{s.value}</span>
                 </Link>
-              )) : <p className="text-sm text-prata/50">Ainda sem registros.</p>}
-            </Card>
+              )) : <p className="text-sm text-prata/50 py-2">Começa a contar com a bola rolando.</p>}
+            </div>
           ))}
         </div>
-      </section>
+      </Panel>}
 
       {selection && (
-        <section>
-          <SectionTitle to="/estatisticas?aba=selecao">{selection.title}</SectionTitle>
+        <Panel icon={Star} title={selection.title} to="/estatisticas?aba=selecao" bodyClass="p-3">
           <SelectionPitch selection={selection} />
-        </section>
+        </Panel>
       )}
 
+      <HallStrip />
+
       {news.length > 0 && (
-        <section>
-          <SectionTitle to="/noticias">Notícias oficiais</SectionTitle>
-          <div className="grid sm:grid-cols-3 gap-3">
-            {news.map((n) => (
-              <Link key={n.id} to={`/noticia/${n.id}`} className="block bg-card border border-line rounded-2xl overflow-hidden">
-                {n.image_url && <img src={n.image_url} alt="" className="w-full aspect-video object-cover" loading="lazy" />}
-                <div className="p-4"><p className="text-white font-semibold leading-snug">{n.title}</p><p className="text-xs text-prata/60 mt-1">{fmtDate(n.published_at, { day: '2-digit', month: 'long' })}</p></div>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <Panel icon={Newspaper} title="Notícias" to="/noticias" bodyClass="divide-y divide-line/60">
+          {news.map((n) => (
+            <Link key={n.id} to={`/noticia/${n.id}`} className="flex gap-3 px-4 py-3 hover:bg-white/[0.03]">
+              {n.image_url ? <img src={n.image_url} alt="" className="w-20 h-16 rounded-lg object-cover shrink-0" loading="lazy" />
+                : <div className="flex -space-x-2 shrink-0 pt-1">{teams.slice(0, 4).map((t) => <Crest key={t.id} team={t} size={22} />)}</div>}
+              <div className="min-w-0"><p className="text-white font-semibold leading-snug">{n.title}</p>
+                {n.body && <p className="text-sm text-prata/70 line-clamp-2 mt-0.5">{n.body.replace(/[#*_>]/g, "")}</p>}
+                <p className="text-xs text-prata/50 mt-1">{fmtDate(n.published_at, { day: '2-digit', month: 'long' })}</p></div>
+            </Link>
+          ))}
+        </Panel>
       )}
 
       <SponsorWall editionId={edition.id} />
 
-      <section className="flex flex-wrap gap-2">
+      <section className="flex flex-wrap gap-2 pt-1">
         {social.instagram && <a className="btn-ghost" href={social.instagram} target="_blank" rel="noreferrer">Instagram</a>}
         {social.youtube && <a className="btn-ghost" href={social.youtube} target="_blank" rel="noreferrer">YouTube</a>}
         {social.tiktok && <a className="btn-ghost" href={social.tiktok} target="_blank" rel="noreferrer">TikTok</a>}
-        <Link className="btn-ghost" to="/historico"><Trophy size={16} />Edições anteriores</Link>
       </section>
     </div>
   )

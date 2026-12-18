@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEdition } from '../lib/store'
 import { criteriaLabel, isLive } from '../lib/compute'
-import { Card, Crest, LiveDot, PageTitle, StandingsTable, Tabs, ZoneLegend } from '../components/ui'
+import { Card, Crest, GroupsCard, LiveDot, PageTitle, StandingsTable, UnderTabs, ZoneLegend } from '../components/ui'
 
 export default function Standings() {
   const { edition, table, teams, matches } = useEdition()
@@ -11,8 +11,8 @@ export default function Standings() {
   const groups = [...new Set(teams.map((t) => t.group_label).filter(Boolean))].sort()
   return (
     <div>
-      <PageTitle sub="Classificação única: todas as equipes disputam a mesma tabela.">Classificação</PageTitle>
-      <Tabs className="mb-4" value={view} onChange={setView} tabs={[{ value: 'geral', label: 'Geral' }, { value: 'grupos', label: 'Grupos' }]} />
+      <PageTitle sub="Classificação única: as oito equipes disputam a mesma tabela.">Classificação</PageTitle>
+      <UnderTabs className="mb-4" value={view} onChange={setView} tabs={[{ value: 'geral', label: 'Geral' }, { value: 'grupos', label: 'Grupos' }]} />
       {view === 'geral' ? (
         <>
           {anyLive && <p className="flex items-center gap-2 text-sm text-red-300 mb-3"><LiveDot />Tabela ao vivo: já conta o placar dos jogos em andamento.</p>}
@@ -23,11 +23,13 @@ export default function Standings() {
           </Card>
         </>
       ) : (
+        <div className="space-y-4">
+        <GroupsCard teams={teams} groups={groups} />
         <div className="grid sm:grid-cols-2 gap-4">
           {groups.map((g) => (
             <Card key={g} className="p-4">
               <p className="font-display font-black italic uppercase text-white mb-1">Grupo {g}</p>
-              <p className="text-xs text-prata/60 mb-3">Cada equipe enfrenta as quatro do grupo oposto.</p>
+              <p className="text-xs text-prata/60 mb-3">{edition?.format?.cross_group ? 'Cada equipe enfrenta as quatro do grupo oposto.' : 'Jogos dentro do próprio grupo.'}</p>
               {teams.filter((t) => t.group_label === g).map((t) => {
                 const row = table.find((r) => r.team.id === t.id)
                 return (
@@ -39,6 +41,7 @@ export default function Standings() {
               })}
             </Card>
           ))}
+        </div>
         </div>
       )}
     </div>

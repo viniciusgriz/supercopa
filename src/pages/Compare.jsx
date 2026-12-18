@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useEdition } from '../lib/store'
 import { Avatar, Card, Crest, PageTitle } from '../components/ui'
 
-const ROWS = [['J', 'Jogos'], ['G', 'Gols'], ['A', 'Assistências'], ['GA', 'Gols + assist.'], ['media', 'Média de gols'], ['motm', 'Craque da partida']]
+const ROWS = [['J', 'Jogos'], ['G', 'Gols'], ['A', 'Assistências'], ['GA', 'Gols + assistências'], ['media', 'Gols por jogo'], ['motm', 'Craque da partida'], ['ama', 'Amarelos'], ['ver', 'Vermelhos']]
 
 export default function Compare() {
   const [params] = useSearchParams()
@@ -16,15 +16,15 @@ export default function Compare() {
     const p = ed.playerById.get(pid), team = ed.teamById.get(ed.rosters.find((r) => r.player_id === pid)?.team_id)
     return (
       <div className="flex flex-col items-center gap-2 text-center min-w-0">
-        <Avatar player={p} size={72} ring={team?.color_primary} />
-        <select value={pid} onChange={(e) => set(e.target.value)} className="text-sm">{opts.map((o) => <option key={o.p.id} value={o.p.id}>{o.p.name}</option>)}</select>
+        <div className="relative"><Avatar player={p} size={76} ring={team?.color_primary} />{team && <Crest team={team} size={28} className="absolute -bottom-1 -right-1 drop-shadow" />}</div>
+        <select value={pid} onChange={(e) => set(e.target.value)} className="text-sm">{opts.map((o) => <option key={o.p.id} value={o.p.id}>{o.p.name} · {ed.teamById.get(o.r.team_id)?.short_name}</option>)}</select>
         <span className="text-xs text-prata/70 flex items-center gap-1"><Crest team={team} size={14} />{team?.name}</span>
       </div>
     )
   }
   return (
     <div>
-      <PageTitle sub="Números reais registrados na edição atual.">Comparar jogadores</PageTitle>
+      <PageTitle sub="Números registrados nas súmulas da edição atual.">Comparar jogadores</PageTitle>
       <Card className="p-4">
         <div className="grid grid-cols-2 gap-4 mb-5">{side(sa, a, setA)}{side(sb, b, setB)}</div>
         <div className="space-y-4">

@@ -456,7 +456,7 @@ export function HistoryEditor() {
   const { data } = useData()
   const api = useApi(); const save = useSave()
   const [edit, setEdit] = useState(null)
-  const list = [...data.editions].sort((a, b) => b.year - a.year)
+  const list = [...data.editions].sort((a, b) => b.year - a.year || (b.number || 0) - (a.number || 0))
   return (
     <div>
       <H action={<button className="btn-primary py-2" onClick={() => setEdit({})}><Plus size={16} />Edição</button>}>Histórico</H>
@@ -471,10 +471,22 @@ export function HistoryEditor() {
   )
 }
 function HistorySheet({ e, onClose, api, save }) {
-  const [f, setF] = useState({ year: new Date().getFullYear(), name: 'Supercopa Racha', subtitle: '', champion_name: '', runner_up_name: '', notes: '', confirmed: false, cover_url: null, venue: '', ...e })
+  const a0 = e.archive || {}
+  const [f, setF] = useState({ year: new Date().getFullYear(), name: 'Supercopa Racha', subtitle: '', champion_name: '', runner_up_name: '', notes: '', confirmed: false, cover_url: null, venue: '', ...e,
+    period: a0.period || '', fh: a0.final?.home || '', fa: a0.final?.away || '', fs: a0.final?.score || '', final_note: a0.final_note || '',
+    awardsText: (a0.awards || []).filter((w) => w.label !== 'Campeão').map((w) => `${w.label}: ${w.name}${w.detail ? ` · ${w.detail}` : ''}`).join('\n') })
   const set = (k) => (ev) => setF((x) => ({ ...x, [k]: ev?.target ? (ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value) : ev }))
   const go = async () => {
-    const row = { year: Number(f.year), name: f.name, subtitle: f.subtitle || null, number: f.number ? Number(f.number) : null, champion_name: f.champion_name || null, runner_up_name: f.runner_up_name || null, notes: f.notes || null, confirmed: f.confirmed, cover_url: f.cover_url, venue: f.venue || null }
+    const awards = f.awardsText.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const [label, rest = ''] = l.split(/:(.*)/s); const [name, detail] = rest.split('·').map((x) => x.trim())
+      return detail ? { label: label.trim(), name, detail } : { label: label.trim(), name }
+    })
+    const archive = (e.archive || f.period || awards.length || f.fs) ? {
+      ...a0, period: f.period || null, final_note: f.final_note || null,
+      final: f.fh && f.fa && f.fs ? { home: f.fh, away: f.fa, score: f.fs.replace(/\s*[x×]\s*/i, ' × ') } : null,
+      awards: [...(f.champion_name ? [{ label: 'Campeão', name: f.champion_name }] : []), ...awards],
+    } : null
+    const row = { year: Number(f.year), name: f.name, subtitle: f.subtitle || null, number: f.number ? Number(f.number) : null, champion_name: f.champion_name || null, runner_up_name: f.runner_up_name || null, notes: f.notes || null, confirmed: f.confirmed, cover_url: f.cover_url, venue: f.venue || null, ...(e.is_current ? {} : { archive }) }
     const ok = await save(e.id ? api.update('editions', { id: e.id }, row) : api.insert('editions', { id: api.uuid(), status: 'encerrada', is_current: false, ...row }))
     if (ok) onClose()
   }
@@ -485,6 +497,13 @@ function HistorySheet({ e, onClose, api, save }) {
         <Field label="Nome da edição (ex.: SUPERMUNDIAL)"><input value={f.subtitle || ''} onChange={set('subtitle')} /></Field>
         <Field label="Local"><input value={f.venue || ''} onChange={set('venue')} /></Field>
         <div className="grid grid-cols-2 gap-2"><Field label="Campeão"><input value={f.champion_name || ''} onChange={set('champion_name')} /></Field><Field label="Vice"><input value={f.runner_up_name || ''} onChange={set('runner_up_name')} /></Field></div>
+        {!e.is_current && <>
+          <Field label="Período (ex.: 19–20 Jul 2025)"><input value={f.period} onChange={set('period')} /></Field>
+          <div className="grid grid-cols-[1fr_5rem_1fr] gap-2"><Field label="Final: mandante"><input value={f.fh} onChange={set('fh')} /></Field><Field label="Placar"><input value={f.fs} onChange={set('fs')} placeholder="2 x 0" /></Field><Field label="Visitante"><input value={f.fa} onChange={set('fa')} /></Field></div>
+          <Field label="Observação da final"><input value={f.final_note} onChange={set('final_note')} /></Field>
+          <Field label="Premiados (um por linha: Prêmio: Nome · detalhe)"><textarea rows={5} value={f.awardsText} onChange={set('awardsText')} placeholder={'Artilheiro: Vini Griz · 7 gols\nMelhor jogador: Caio Lopes'} /></Field>
+          {(a0.groups || a0.scorers) && <p className="text-xs text-prata/60">Tabela, artilharia e assistências desta edição já estão no arquivo e continuam como estão.</p>}
+        </>}
         <Field label="Resumo"><textarea rows={4} value={f.notes || ''} onChange={set('notes')} /></Field>
         <ImageField label="Capa" value={f.cover_url} onChange={set('cover_url')} folder="edicoes" max={1600} />
         <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" className="w-5 h-5" checked={!!f.confirmed} onChange={set('confirmed')} />Dados conferidos</label>

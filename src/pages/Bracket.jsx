@@ -23,7 +23,7 @@ function Tie({ b, teamById, events }) {
   const w = winnerOf(mm, events)
   return (
     <Link to={`/partida/${m.id}`} className="block">
-      <Card className={`w-60 divide-y divide-line/70 ${isLive(m) ? 'border-red-500/50' : ''}`}>
+      <Card className={`md:w-60 divide-y divide-line/70 ${isLive(m) ? 'border-red-500/50' : ''}`}>
         <div className="px-3 py-1.5 text-[10px] uppercase tracking-widest text-prata/50 flex justify-between"><span>{m.code}</span>{isLive(m) ? <LiveClock match={m} compact /> : <span>{isDone(m) ? 'Encerrado' : fmtDateTime(m.scheduled_at)}</span>}</div>
         <Slot team={teamById.get(b.home.teamId)} label={m.home_label} provisional={b.home.provisional} score={gh} pen={m.pen_home} win={w && w === b.home.teamId} lose={w && w !== b.home.teamId} />
         <Slot team={teamById.get(b.away.teamId)} label={m.away_label} provisional={b.away.provisional} score={ga} pen={m.pen_away} win={w && w === b.away.teamId} lose={w && w !== b.away.teamId} />
@@ -50,18 +50,18 @@ export default function Bracket() {
           <div className="flex items-center justify-center gap-3 mt-3"><Crest team={champ} size={56} /><span className="font-display font-black italic uppercase text-3xl metal">{champ.name}</span></div>
         </Card>
       )}
-      <div className="overflow-x-auto no-scrollbar -mx-4 px-4">
-        <div className="flex gap-6 min-w-max items-stretch pb-4">
+      <div className="md:overflow-x-auto no-scrollbar md:-mx-4 md:px-4">
+        <div className="flex flex-col md:flex-row gap-6 md:min-w-max items-stretch pb-4">
           {[['Quartas de final', 'quartas'], ['Semifinais', 'semi'], ['Final', 'final']].map(([label, ph]) => (
             <div key={ph} className="flex flex-col">
-              <p className="text-xs uppercase tracking-widest text-prata/60 mb-3">{label}</p>
-              <div className="flex flex-col justify-around gap-4 flex-1">
+              <p className="text-xs uppercase tracking-widest text-prata/60 mb-3 flex items-center gap-1.5"><Trophy size={13} />{label}</p>
+              <div className="flex flex-col justify-around gap-3 flex-1">
                 {ph === 'semi' && null}
                 {col(ph).map((b) => <Tie key={b.match.id} b={b} teamById={teamById} events={events} />)}
               </div>
             </div>
           ))}
-          <div className="flex flex-col justify-center items-center w-40">
+          <div className="hidden md:flex flex-col justify-center items-center w-40">
             <Trophy size={56} className={champ ? 'text-amber-300' : 'text-prata/30'} />
             <p className="text-xs text-prata/60 mt-2 text-center">{champ ? champ.name : 'Campeão'}</p>
           </div>

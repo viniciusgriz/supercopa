@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Shield } from 'lucide-react'
 import { contrastText, fmtDate, fmtTime, initials } from '../lib/format'
-import { clockText, elapsedSeconds, isDone, isLive, PHASE_SHORT, scoreOf, zoneOf } from '../lib/compute'
+import { clockText, elapsedSeconds, isDone, isLive, PHASE_LABEL, PHASE_SHORT, scoreOf, zoneOf } from '../lib/compute'
 import { useServerNow } from '../lib/store'
 
 export function Crest({ team, size = 32, className = '' }) {
-  if (!team) return <div className={`rounded-full bg-line/60 border border-white/10 shrink-0 ${className}`} style={{ width: size, height: size }} />
+  if (!team) return <Shield className={`text-prata/35 shrink-0 ${className}`} style={{ width: size, height: size }} strokeWidth={1.4} />
   if (team.crest_url) return <img src={team.crest_url} alt={team.name} className={`object-contain shrink-0 ${className}`} style={{ width: size, height: size }} loading="lazy" />
   return (
     <div className={`rounded-full grid place-items-center font-display font-black italic shrink-0 ${className}`}
@@ -27,7 +27,97 @@ export function Avatar({ player, size = 40, ring, className = '' }) {
 }
 
 export function Card({ children, className = '', ...rest }) {
-  return <div className={`bg-card/90 border border-line rounded-2xl ${className}`} {...rest}>{children}</div>
+  return <div className={`panel ${className}`} {...rest}>{children}</div>
+}
+
+const SHORT_LABEL = { 'Bayern de Munique': 'Bayern', 'Borussia Dortmund': 'Dortmund', 'Manchester City': 'Man. City', 'Atlético de Madrid': 'Atlético' }
+export const teamLabel = (t) => (t ? SHORT_LABEL[t.name] || t.name : '')
+
+// Cartão com cabeçalho no estilo das centrais de resultado: ícone, título e atalho.
+export function Panel({ icon: Icon, title, to, action = 'Ver todas', children, className = '', bodyClass = '' }) {
+  return (
+    <section className={`panel overflow-hidden ${className}`}>
+      {title && (
+        <div className="flex items-center gap-2 px-4 pt-4 pb-3">
+          {Icon && <Icon size={18} className="text-violeta shrink-0" />}
+          <h2 className="font-semibold text-white text-[17px] flex-1 truncate">{title}</h2>
+          {to && <Link to={to} className="text-sm text-violeta shrink-0">{action}</Link>}
+        </div>
+      )}
+      <div className={bodyClass}>{children}</div>
+    </section>
+  )
+}
+
+export function UnderTabs({ tabs, value, onChange, className = '' }) {
+  return (
+    <div className={`flex overflow-x-auto no-scrollbar border-b border-line/70 ${className}`}>
+      {tabs.map((t) => (
+        <button key={t.value} onClick={() => onChange(t.value)}
+          className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition ${value === t.value ? 'border-violeta text-white font-semibold' : 'border-transparent text-prata/60'}`}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Linha centralizada: Mandante [escudo] VS [escudo] Visitante
+export function MatchLine({ match, teamById, events, homeId, awayId, provisional = {}, meta }) {
+  const hid = homeId ?? match.home_team_id, aid = awayId ?? match.away_team_id
+  const h = teamById.get(hid), a = teamById.get(aid)
+  const [gh, ga] = scoreOf({ ...match, home_team_id: hid, away_team_id: aid }, events)
+  const live = isLive(match), done = isDone(match)
+  const hasPens = match.pen_home != null && match.pen_away != null
+  const side = (t, label, prov, right) => (
+    <div className={`flex-1 min-w-0 flex items-center gap-2 ${right ? '' : 'justify-end'}`}>
+      {right && <Crest team={t} size={30} />}
+      <span className={`truncate text-[15px] ${t ? 'text-white' : 'text-prata/60 italic'} ${right ? '' : 'text-right'}`}>{t ? teamLabel(t) : (label || 'A definir')}{prov && <span className="text-prata/50">*</span>}</span>
+      {!right && <Crest team={t} size={30} />}
+    </div>
+  )
+  return (
+    <Link to={`/partida/${match.id}`} className="block px-3 py-3 hover:bg-white/[0.03] transition">
+      <div className="text-[11px] text-center text-prata/55 mb-1.5 flex items-center justify-center gap-1.5">
+        {live ? <LiveClock match={match} /> : meta}
+      </div>
+      <div className="flex items-center gap-2">
+        {side(h, match.home_label, provisional.home, false)}
+        <div className="w-16 shrink-0 text-center">
+          {live || done ? (
+            <span className={`font-display font-black text-xl tabular-nums ${live ? 'text-red-400' : 'text-white'}`}>{gh}<span className="text-prata/40 mx-1">:</span>{ga}</span>
+          ) : <span className="chip-vs">VS</span>}
+          {hasPens && <div className="text-[10px] text-prata/60">pên. {match.pen_home}–{match.pen_away}</div>}
+        </div>
+        {side(a, match.away_label, provisional.away, true)}
+      </div>
+    </Link>
+  )
+}
+
+export function matchMeta(m) {
+  const when = m.scheduled_at ? `${fmtDate(m.scheduled_at, { day: '2-digit', month: '2-digit' })} · ${fmtTime(m.scheduled_at)}` : 'A definir'
+  const what = m.phase === 'grupos' ? `${m.round ?? '-'}ª rodada` : PHASE_LABEL[m.phase]
+  return `${what} · ${isDone(m) ? 'Encerrado' : when}`
+}
+
+export function GroupsCard({ teams, groups }) {
+  return (
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <Panel key={g} icon={Shield} title={`Grupo ${g}`}>
+          <div className="grid grid-cols-4 gap-1 px-2 pb-4">
+            {teams.filter((t) => t.group_label === g).map((t) => (
+              <Link key={t.id} to={`/equipe/${t.id}`} className="flex flex-col items-center gap-2 py-1 rounded-xl hover:bg-white/5">
+                <Crest team={t} size={46} />
+                <span className="text-[12px] text-prata/90 text-center leading-tight">{teamLabel(t)}</span>
+              </Link>
+            ))}
+          </div>
+        </Panel>
+      ))}
+    </div>
+  )
 }
 
 export function SectionTitle({ children, to, action = 'Ver tudo', className = '' }) {
@@ -42,7 +132,7 @@ export function SectionTitle({ children, to, action = 'Ver tudo', className = ''
 export function PageTitle({ children, sub }) {
   return (
     <div className="mb-5">
-      <h1 className="font-display font-black italic uppercase tracking-tight text-2xl sm:text-3xl text-white">{children}</h1>
+      <h1 className="font-display font-black italic uppercase tracking-tight text-[2rem] sm:text-4xl leading-none text-white">{children}</h1>
       {sub && <p className="text-prata/70 text-sm mt-1">{sub}</p>}
     </div>
   )
@@ -208,11 +298,14 @@ export function Countdown({ target }) {
   if (!diff) return null
   const d = Math.floor(diff / 86400000), h = Math.floor(diff / 3600000) % 24, m = Math.floor(diff / 60000) % 60, s = Math.floor(diff / 1000) % 60
   return (
-    <div className="grid grid-cols-4 gap-2 max-w-sm">
-      {[[d, 'dias'], [h, 'horas'], [m, 'min'], [s, 'seg']].map(([v, l]) => (
-        <div key={l} className="bg-midnight/60 border border-white/10 rounded-xl py-2 text-center">
-          <div className="font-display font-black text-2xl tabular-nums text-white">{String(v).padStart(2, '0')}</div>
-          <div className="text-[10px] uppercase tracking-widest text-prata/60">{l}</div>
+    <div className="flex items-start gap-1.5">
+      {[[d, 'Dias'], [h, 'Horas'], [m, 'Min'], [s, 'Seg']].map(([v, l], i) => (
+        <div key={l} className="flex items-start gap-1.5">
+          {i > 0 && <span className="font-display font-black text-2xl text-prata/40 leading-[2.1rem]">:</span>}
+          <div className="text-center min-w-[2.6rem]">
+            <div className="font-display font-black text-[2rem] leading-none tabular-nums text-white">{String(v).padStart(2, '0')}</div>
+            <div className="text-[11px] text-prata/60 mt-1">{l}</div>
+          </div>
         </div>
       ))}
     </div>

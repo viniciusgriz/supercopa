@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Crown, Search, Trophy } from 'lucide-react'
 import { useData, useEdition } from '../lib/store'
 import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, scoreOf } from '../lib/compute'
-import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile } from '../components/ui'
+import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel } from '../components/ui'
 
 const norm = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -26,20 +26,23 @@ export function Players() {
       <div className="space-y-2 mb-4">
         <div className="relative">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-prata/50" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar jogador" className="pl-10" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar jogador" className="pl-10" />
         </div>
         <div className="flex gap-2">
           <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Todas as equipes</option>{ed.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           <select value={all ? 'todos' : 'edicao'} onChange={(e) => setAll(e.target.value === 'todos')}><option value="edicao">Edição atual</option><option value="todos">Todas as edições</option></select>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 gap-2">
+      <div className="panel overflow-hidden grid sm:grid-cols-2 sm:gap-px sm:bg-line/40">
         {list.map(({ p, r }) => {
           const t = ed.teamById.get(r?.team_id)
           return (
-            <Link key={p.id} to={`/jogador/${p.id}`} className="flex items-center gap-3 bg-card border border-line rounded-xl px-3 py-2.5 hover:border-violeta">
-              <Avatar player={p} size={42} />
-              <div className="flex-1 min-w-0"><p className="text-white truncate">{p.name}</p><p className="text-xs text-prata/60 flex items-center gap-1">{t ? <><Crest team={t} size={13} />{t.name}</> : 'Fora da edição atual'}{r?.is_gk ? ' · Goleiro' : ''}</p></div>
+            <Link key={p.id} to={`/jogador/${p.id}`} className="flex items-center gap-3 bg-card px-4 py-3 border-b border-line/50 sm:border-0 hover:bg-white/[0.03]">
+              <Avatar player={p} size={44} />
+              <div className="flex-1 min-w-0">
+                <p className="text-white font-semibold truncate flex items-center gap-1.5">{p.name}{r?.is_captain && <span className="text-[10px] font-black bg-amber-300 text-midnight rounded px-1 leading-4">C</span>}</p>
+                <p className="text-xs text-prata/60 flex items-center gap-1.5 mt-0.5">{t ? <><Crest team={t} size={14} />{teamLabel(t)} · {r?.is_gk ? 'Goleiro' : 'Linha'}</> : 'Fora da edição atual'}</p>
+              </div>
               {r?.number != null && <span className="font-display font-black text-xl text-prata/40">{r.number}</span>}
             </Link>
           )

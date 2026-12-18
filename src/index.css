@@ -17,6 +17,9 @@ label > span { @apply text-xs text-prata/70 block mb-1; }
 .btn-primary { @apply btn bg-eletrico text-white hover:bg-violeta; }
 .btn-ghost { @apply btn bg-ink border border-line text-white hover:border-violeta; }
 .btn-danger { @apply btn bg-red-600/90 text-white; }
+.gold { background: linear-gradient(180deg, #FBE7A6 0%, #E2B653 45%, #B07A1E 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.panel { @apply bg-gradient-to-b from-panel to-card border border-line/80 rounded-2xl shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)]; }
+.chip-vs { @apply text-[11px] font-bold text-prata/70 bg-white/5 border border-white/10 rounded-md px-2 py-1; }
 .prose-sc h2 { @apply font-display font-black italic uppercase text-white text-lg mt-6 mb-2; }
 .prose-sc p { @apply my-2 leading-relaxed; }
 .prose-sc ul { @apply list-disc pl-5 space-y-1; }

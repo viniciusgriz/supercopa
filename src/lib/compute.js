@@ -140,10 +140,11 @@ export function zoneOf(pos, format) {
 }
 
 // ---------- mata-mata: quem ocupa cada vaga ----------
-export function resolveSlot(source, { table, groupDone, byCode, events }) {
+export function resolveSlot(source, { table, groupDone, groupStarted = true, byCode, events }) {
   if (!source) return { teamId: null, provisional: false }
   const [kind, val] = source.split(':')
   if (kind === 'pos') {
+    if (!groupStarted) return { teamId: null, provisional: false }
     const row = table[Number(val) - 1]
     return { teamId: row?.team.id || null, provisional: !groupDone }
   }
@@ -159,9 +160,11 @@ export function bracket({ matches, table, events }) {
   const ko = matches.filter((m) => KNOCKOUT.includes(m.phase))
   const byCode = Object.fromEntries(ko.map((m) => [m.code, m]))
   const groupDone = groupStageDone(matches)
+  // antes do primeiro jogo, a tabela zerada não diz nada: mostra só "2º colocado", "Vencedor Q1" etc.
+  const groupStarted = matches.some((m) => m.phase === 'grupos' && (isDone(m) || isLive(m)))
   return ko.sort(matchOrder).map((m) => {
-    const h = m.home_team_id ? { teamId: m.home_team_id, provisional: false } : resolveSlot(m.home_source, { table, groupDone, byCode, events })
-    const a = m.away_team_id ? { teamId: m.away_team_id, provisional: false } : resolveSlot(m.away_source, { table, groupDone, byCode, events })
+    const h = m.home_team_id ? { teamId: m.home_team_id, provisional: false } : resolveSlot(m.home_source, { table, groupDone, groupStarted, byCode, events })
+    const a = m.away_team_id ? { teamId: m.away_team_id, provisional: false } : resolveSlot(m.away_source, { table, groupDone, groupStarted, byCode, events })
     return { match: m, home: h, away: a }
   })
 }

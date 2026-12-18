@@ -36,3 +36,11 @@ Para adicionar outro organizador ao painel, crie o login dele no Supabase (Authe
 ```
 insert into public.admins (email) values ('email@dele.com');
 ```
+
+## Visual e histórico (18/12/2026, noite)
+- Escudos dos 8 times em `public/escudos/` (recortados da gravação enviada pelo Griz). Para trocar por uma versão mais nítida: Painel → Equipes → escudo.
+- Capa da home usa a arte "Super Champions" do Griz (`public/arte/trofeu.jpg`, só o troféu).
+- Hall da fama: edições 01 a 06 com foto, campeão e premiados; tabela, artilharia e assistências de 2024, 2025 e 2026 transcritas do Copa Fácil e do site antigo. Ficam na coluna `editions.archive` (jsonb). Fotos em `public/historia/`.
+- Seleção histórica (votação de jul/2025): `settings.selecao_historica`, fotos em `public/selecao/`.
+- `supabase/historico.py` gera o SQL dessas edições (`003_historico.sql`).
+- Mata-mata mostra "2º colocado", "Vencedor Q1" etc. até o primeiro jogo da fase de classificação.
