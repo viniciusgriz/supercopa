@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import { Crown, Search, Trophy } from 'lucide-react'
 import { useData, useEdition } from '../lib/store'
 import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, scoreOf } from '../lib/compute'
-import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel } from '../components/ui'
+import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel, UnderTabs } from '../components/ui'
+import { Trajetoria, useAcervo } from './History'
+import { norm as normKey } from '../lib/acervo'
 
 const norm = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -61,6 +63,8 @@ export function PlayerPage() {
   const myRosters = data.rosters.filter((r) => r.player_id === id)
   const editions = data.editions.filter((e) => myRosters.some((r) => r.edition_id === e.id)).sort((a, b) => b.year - a.year)
   const [edId, setEdId] = useState(null)
+  const [tab, setTab] = useState('resumo')
+  const acervo = useAcervo()
   const selected = edId || (editions.find((e) => e.id === current?.id) || editions[0])?.id
   const ed = useEdition(selected)
   const s = ed.stats.find((x) => x.pid === id)
@@ -78,48 +82,48 @@ export function PlayerPage() {
   }), [editions, data, id])
 
   if (!p) return <Empty>Jogador não encontrado.</Empty>
+  const rec = acervo.byKey.get(normKey(acervo.canon(p.name)))
   const titles = perEdition.filter((x) => x.champion)
   const awards = data.awards.filter((a) => a.winner_player_id === id)
   const played = ed.matches.filter((m) => (isDone(m) || isLive(m)) && ed.matchPlayers.some((mp) => mp.match_id === m.id && mp.player_id === id)).sort(matchOrder)
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-3xl border border-line overflow-hidden" style={{ background: `linear-gradient(150deg, ${team?.color_primary || '#10265D'}88, #0A1030 60%)` }}>
+    <div className="space-y-5">
+      <section className="rounded-3xl border border-line overflow-hidden" style={{ background: `linear-gradient(150deg, ${team?.color_primary || '#10265D'}66, #0A1030 62%)` }}>
         <div className="p-5 flex items-center gap-4">
-          <Avatar player={p} size={96} ring={team?.color_secondary || '#7867E8'} />
+          <Avatar player={p} size={88} ring={team?.color_secondary || '#7867E8'} />
           <div className="min-w-0">
-            <h1 className="font-display font-black italic uppercase text-3xl text-white leading-none break-words">{p.name}</h1>
-            <p className="text-sm text-prata/80 mt-1">{ed.edition?.subtitle || ed.edition?.name}{roster?.is_captain && <span className="ml-2 inline-flex items-center gap-1 text-amber-300"><Crown size={13} />Capitão</span>}</p>
-            {team && <Link to={`/equipe/${team.id}`} className="mt-2 inline-flex items-center gap-2 text-white"><Crest team={team} size={22} />{team.name}</Link>}
-            <div className="flex flex-wrap gap-x-3 text-xs text-prata/70 mt-2">
-              {roster?.number != null && <span>Camisa {roster.number}</span>}
-              {(roster?.is_gk || roster?.position || p.position) && <span>{roster?.is_gk ? 'Goleiro' : (ROLE_LABEL[roster?.position] || roster?.position || ROLE_LABEL[p.position] || p.position)}</span>}
-              {p.foot && <span>Pé {p.foot}</span>}
-            </div>
+            {team && <Link to={`/equipe/${team.id}`} className="inline-flex items-center gap-1.5 text-sm text-prata/90"><Crest team={team} size={18} />{team.name}</Link>}
+            <h1 className="font-display font-black italic uppercase text-[2rem] text-white leading-none break-words flex items-center gap-2 flex-wrap mt-1">{p.name}{roster?.is_captain && <span className="text-xs not-italic font-black bg-amber-300 text-midnight rounded px-1.5 py-0.5">C</span>}</h1>
+            <p className="text-sm text-prata/70 mt-1">{[roster?.is_gk ? 'Goleiro' : (ROLE_LABEL[roster?.position] || roster?.position || 'Linha'), roster?.number != null && `Camisa ${roster.number}`, p.foot && `Pé ${p.foot}`].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
       </section>
 
-      {editions.length > 1 && (
-        <select value={selected} onChange={(e) => setEdId(e.target.value)} className="max-w-xs">
-          {editions.map((e) => <option key={e.id} value={e.id}>{e.subtitle || `${e.name} ${e.year}`}</option>)}
-        </select>
+      <UnderTabs value={tab} onChange={setTab} tabs={[{ value: 'resumo', label: 'Resumo' }, { value: 'partidas', label: 'Partidas' }, { value: 'historico', label: 'Histórico' }]} />
+
+      {tab === 'resumo' && (
+        <section className="space-y-3">
+          {editions.length > 1 && (
+            <select value={selected} onChange={(e) => setEdId(e.target.value)} className="max-w-xs">
+              {editions.map((e) => <option key={e.id} value={e.id}>{e.subtitle || `${e.name} ${e.year}`}</option>)}
+            </select>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <StatTile label="Jogos" value={s?.J ?? 0} /><StatTile label="Gols" value={s?.G ?? 0} /><StatTile label="Assistências" value={s?.A ?? 0} />
+            <StatTile label="Gols + assist." value={s?.GA ?? 0} /><StatTile label="Gols por jogo" value={(s?.media ?? 0).toFixed(2).replace('.', ',')} /><StatTile label="Craque da partida" value={s?.motm ?? 0} />
+            <StatTile label="Amarelos" value={s?.ama ?? 0} /><StatTile label="Vermelhos" value={s?.ver ?? 0} />
+            {roster?.is_gk ? <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} /> : <StatTile label="Títulos" value={titles.length + (rec?.T || 0)} />}
+          </div>
+          {awards.length > 0 && <div className="flex flex-wrap gap-2">{awards.map((a) => <span key={a.id} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-sm">🏅 {a.name} {data.editions.find((e) => e.id === a.edition_id)?.year}</span>)}</div>}
+          <Link to={`/comparar?a=${id}`} className="text-sm text-violeta block">Comparar com outro atleta</Link>
+          <button onClick={() => setTab('historico')} className="text-sm text-violeta block">Ver histórico na Supercopa</button>
+        </section>
       )}
 
-      <section>
-        <SectionTitle>Resumo</SectionTitle>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-          <StatTile label="Partidas" value={s?.J ?? 0} /><StatTile label="Gols" value={s?.G ?? 0} /><StatTile label="Assist." value={s?.A ?? 0} />
-          <StatTile label="Gols + assist." value={s?.GA ?? 0} /><StatTile label="Gols/jogo" value={(s?.media ?? 0).toFixed(2).replace('.', ',')} /><StatTile label="Craque do jogo" value={s?.motm ?? 0} />
-          <StatTile label="Amarelos" value={s?.ama ?? 0} /><StatTile label="Vermelhos" value={s?.ver ?? 0} /><StatTile label="Títulos" value={titles.length} />
-          {roster?.is_gk && <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} />}
-        </div>
-      </section>
-
-      <section>
-        <SectionTitle>Partidas disputadas</SectionTitle>
+      {tab === 'partidas' && (
         <Card className="divide-y divide-line/70">
-          {played.length === 0 && <Empty>Ainda sem partidas registradas nesta edição.</Empty>}
+          {played.length === 0 && <Empty>Nenhuma participação registrada nesta edição.</Empty>}
           {played.map((m) => {
             const h = ed.teamById.get(m.home_team_id), a = ed.teamById.get(m.away_team_id)
             const [gh, ga] = scoreOf(m, ed.events)
@@ -130,37 +134,20 @@ export function PlayerPage() {
                 <Crest team={h} size={18} /><span className="text-white truncate">{h?.short_name}</span>
                 <span className="font-semibold text-white tabular-nums">{gh} × {ga}</span>
                 <span className="text-white truncate">{a?.short_name}</span><Crest team={a} size={18} />
-                <span className="ml-auto text-xs text-prata/70">{g ? `⚽ ${g} ` : ''}{as ? `🅰️ ${as} ` : ''}{m.motm_player_id === id ? '⭐' : ''}</span>
+                <span className="ml-auto text-xs text-prata/70">{[g && `${g} G`, as && `${as} A`, m.motm_player_id === id && 'craque'].filter(Boolean).join(' · ')}</span>
               </Link>
             )
           })}
         </Card>
-      </section>
+      )}
 
-      <section>
-        <SectionTitle>Histórico e conquistas</SectionTitle>
-        <Card className="overflow-x-auto no-scrollbar">
-          <table className="w-full text-sm tabular-nums">
-            <thead><tr className="text-xs text-prata/60"><th className="text-left font-normal px-4 py-2">Edição</th><th className="text-left font-normal">Equipe</th><th className="font-normal px-2">J</th><th className="font-normal px-2">G</th><th className="font-normal px-2">A</th><th className="font-normal px-2">⭐</th></tr></thead>
-            <tbody>
-              {perEdition.map(({ e, t, st, champion }) => (
-                <tr key={e.id} className="border-t border-line/70">
-                  <td className="px-4 py-2 text-white">{e.year}{champion && <Trophy size={13} className="inline ml-1 text-amber-300" />}</td>
-                  <td><span className="flex items-center gap-1.5"><Crest team={t} size={16} />{t?.name || '-'}</span></td>
-                  <td className="text-center">{st?.J ?? 0}</td><td className="text-center">{st?.G ?? 0}</td><td className="text-center">{st?.A ?? 0}</td><td className="text-center">{st?.motm ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        {(titles.length > 0 || awards.length > 0) && (
-          <div className="flex flex-wrap gap-2 mt-3">
-            {titles.map(({ e }) => <span key={e.id} className="px-3 py-1.5 rounded-full bg-amber-400/15 text-amber-200 text-sm">🏆 Campeão {e.year}</span>)}
-            {awards.map((a) => <span key={a.id} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-sm">🏅 {a.name} {data.editions.find((e) => e.id === a.edition_id)?.year}</span>)}
-          </div>
-        )}
-      </section>
-      <Link to={`/comparar?a=${id}`} className="btn-ghost">Comparar com outro jogador</Link>
+      {tab === 'historico' && (
+        <section>
+          <h2 className="text-white font-semibold mb-3 flex items-center gap-2"><Trophy size={17} className="text-violeta" />Trajetória na Supercopa</h2>
+          <Trajetoria rec={rec} />
+          <Link to="/historico?aba=jogadores" className="text-sm text-violeta mt-3 block">Todos os jogadores do acervo</Link>
+        </section>
+      )}
     </div>
   )
 }

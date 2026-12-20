@@ -13,7 +13,7 @@ import { TeamPage, Teams } from './pages/Teams'
 import { PlayerPage, Players } from './pages/Players'
 import Compare from './pages/Compare'
 import Awards from './pages/Awards'
-import { History, HistoryEdition } from './pages/History'
+import { History, HistoryEdition, AcervoPlayer } from './pages/History'
 import Regulation from './pages/Regulation'
 import { News, NewsItem } from './pages/News'
 
@@ -158,6 +158,7 @@ function Shell() {
             <Route path="/premiacoes" element={<Awards />} />
             <Route path="/historico" element={<History />} />
             <Route path="/historico/:id" element={<HistoryEdition />} />
+            <Route path="/acervo/:slug" element={<AcervoPlayer />} />
             <Route path="/regulamento" element={<Regulation />} />
             <Route path="/noticias" element={<News />} />
             <Route path="/noticia/:id" element={<NewsItem />} />

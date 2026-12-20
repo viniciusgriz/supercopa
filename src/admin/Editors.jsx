@@ -467,6 +467,25 @@ export function HistoryEditor() {
       {edit && (
         <HistorySheet e={edit} onClose={() => setEdit(null)} api={api} save={save} />
       )}
+      <AliasEditor api={api} save={save} />
+    </div>
+  )
+}
+
+// Apelidos que viram um nome só nos rankings de todos os tempos.
+function AliasEditor({ api, save }) {
+  const { settings } = useData()
+  const [text, setText] = useState(Object.entries(settings.acervo_alias || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))
+  const go = () => {
+    const value = Object.fromEntries(text.split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && v))
+    save(api.upsert('settings', { key: 'acervo_alias', value }))
+  }
+  return (
+    <div className="mt-6">
+      <H>Nomes do acervo</H>
+      <p className="text-sm text-prata/70 mb-2">Um por linha, no formato <b>como aparece = nome certo</b>. Serve para juntar apelidos e grafias diferentes do mesmo jogador nos rankings.</p>
+      <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} className="font-mono text-sm" />
+      <button className="btn-primary w-full mt-2" onClick={go}>Salvar nomes</button>
     </div>
   )
 }

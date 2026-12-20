@@ -30,7 +30,7 @@ export function Card({ children, className = '', ...rest }) {
   return <div className={`panel ${className}`} {...rest}>{children}</div>
 }
 
-const SHORT_LABEL = { 'Bayern de Munique': 'Bayern', 'Borussia Dortmund': 'Dortmund', 'Manchester City': 'Man. City', 'Atlético de Madrid': 'Atlético' }
+const SHORT_LABEL = { 'Bayern de Munique': 'Bayern', 'Borussia Dortmund': 'Dortmund', 'Manchester City': 'Man. City', 'Manchester United': 'Man. United', 'Inter de Milão': 'Inter', 'Atlético de Madrid': 'Atlético' }
 export const teamLabel = (t) => (t ? SHORT_LABEL[t.name] || t.name : '')
 
 // Cartão com cabeçalho no estilo das centrais de resultado: ícone, título e atalho.
