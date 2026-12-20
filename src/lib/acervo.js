@@ -47,6 +47,15 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
       const r = get(n); const x = edEntry(r, e); x.champion = true; r.titles.push(e)
       if (!x.team) x.team = e.champion_name
     }
+    // Sem elenco campeão cadastrado: conta o título de quem marcou ou deu assistência pelo campeão.
+    if (!a.champion_players?.length && e.champion_name) {
+      const ck = norm(e.champion_name)
+      for (const [n, t] of [...(a.scorers || []), ...(a.assists || [])]) {
+        if (!t || norm(t) !== ck) continue
+        const r = get(n); const x = edEntry(r, e)
+        if (!x.champion) { x.champion = true; r.titles.push(e) }
+      }
+    }
   }
   // edição atual, direto das súmulas
   if (current) {
@@ -68,7 +77,7 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
     const early = [...r.eds.values()].filter((x) => (x.e.number || 0) <= b.upTo)
     if (b.G != null) {
       const known = early.reduce((n, x) => n + x.G, 0)
-      const missing = archived.filter((e) => e.number <= b.upTo && !early.some((x) => x.e.id === e.id && x.G && !x.partial)).map((e) => e.number)
+      const missing = archived.filter((e) => e.number <= b.upTo && e.archive.coverage === 'parcial' && !early.some((x) => x.e.id === e.id && x.G && !x.partial)).map((e) => e.number)
       const rest = b.G - known
       if (rest > 0) {
         r.G += rest
@@ -96,7 +105,8 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
   const complete = archived.filter((e) => e.archive.coverage !== 'parcial')
   const partial = archived.filter((e) => e.archive.coverage === 'parcial')
   const titleEds = archived.filter((e) => e.archive.champion_players?.length)
-  return { list, canon, byKey: new Map(list.map((r) => [r.key, r])), bySlug: new Map(list.map((r) => [r.slug, r])), archived, complete, partial, titleEds }
+  const titleEdsPartial = archived.filter((e) => !e.archive.champion_players?.length && list.some((r) => r.eds.get(e.id)?.champion))
+  return { titleEdsPartial, list, canon, byKey: new Map(list.map((r) => [r.key, r])), bySlug: new Map(list.map((r) => [r.slug, r])), archived, complete, partial, titleEds }
 }
 
 export function rankBy(list, k) {

@@ -170,7 +170,7 @@ function Rankings({ acervo }) {
   const [all, setAll] = useState(false)
   const cfg = RANKS.find((r) => r[0] === k)
   const note = k === 'T'
-    ? `Títulos contam só as edições com elenco campeão cadastrado: ${acervo.titleEds.map(edTitle).join(', ') || 'nenhuma ainda'}.`
+    ? `Elenco campeão completo: ${acervo.titleEds.map(edTitle).join(', ') || 'nenhum ainda'}. ${acervo.titleEdsPartial.length ? `Em ${acervo.titleEdsPartial.map(edTitle).join(', ')}, conta quem marcou ou deu assistência pelo campeão. ` : ''}Para a seleção histórica, vale o total de títulos publicado em julho de 2025.`
     : k === 'mvp' || k === 'art' ? 'Prêmios de melhor jogador e de artilheiro de cada edição.'
       : `Soma completa de ${acervo.complete.map(edTitle).join(', ')}. Das edições 1 a 3 entram os artilheiros, a parcial do 1º dia do Brasileirão e, para quem está na seleção histórica, o total publicado em julho de 2025 menos o que já está detalhado. A edição 2027 entra sozinha conforme os jogos acontecem.`
   return (
@@ -360,6 +360,12 @@ function ArchiveEdition({ e }) {
         </section>
       )}
       {a.champion_squad && <p className="text-sm text-prata/75"><span className="text-prata/50">Elenco campeão:</span> {a.champion_squad}</p>}
+      {!a.champion_squad && e.champion_name && (() => {
+        const champs = acervo.list.filter((r) => r.eds.get(e.id)?.champion).sort((x, y) => (y.eds.get(e.id).G + y.eds.get(e.id).A) - (x.eds.get(e.id).G + x.eds.get(e.id).A))
+        return champs.length > 0 && (
+          <p className="text-sm text-prata/75"><span className="text-prata/50">Campeões com gol ou assistência registrados:</span> {champs.map((r, i) => <span key={r.key}>{i > 0 && ', '}<PlayerName name={r.name} acervo={acervo} className="text-white" /></span>)}</p>
+        )
+      })()}
 
       {a.groups?.map((g) => (
         <section key={g.name} className="panel overflow-hidden">
