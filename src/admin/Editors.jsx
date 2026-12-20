@@ -456,10 +456,12 @@ export function HistoryEditor() {
   const { data } = useData()
   const api = useApi(); const save = useSave()
   const [edit, setEdit] = useState(null)
-  const list = [...data.editions].sort((a, b) => b.year - a.year || (b.number || 0) - (a.number || 0))
+  const list = [...data.editions].filter((e) => !String(e.id).startsWith('ed-')).sort((a, b) => b.year - a.year || (b.number || 0) - (a.number || 0))
+  const fromFile = data.editions.filter((e) => String(e.id).startsWith('ed-')).length
   return (
     <div>
       <H action={<button className="btn-primary py-2" onClick={() => setEdit({})}><Plus size={16} />Edição</button>}>Histórico</H>
+      {fromFile > 0 && <p className="text-sm text-prata/70 mb-3">As {fromFile} edições antigas (2022 a 2026) vêm do arquivo do acervo, montado a partir do Copa Fácil e dos posts. Correções nelas: manda pro Claude.</p>}
       <p className="text-sm text-prata/70 mb-3">Cadastre as edições anteriores. Campeão e vice podem ir em texto quando não houver dados completos. Só marque "dados conferidos" quando os números estiverem certos.</p>
       <Card className="divide-y divide-line/70">
         {list.map((e) => <button key={e.id} onClick={() => setEdit(e)} className="w-full text-left px-4 py-3 flex items-center"><span className="flex-1 text-white">{e.year} · {e.subtitle || e.name}</span><span className="text-xs text-prata/60">{e.is_current ? 'atual' : ''}{e.confirmed ? ' · conferida' : ''}</span></button>)}
@@ -475,15 +477,15 @@ export function HistoryEditor() {
 // Apelidos que viram um nome só nos rankings de todos os tempos.
 function AliasEditor({ api, save }) {
   const { settings } = useData()
-  const [text, setText] = useState(Object.entries(settings.acervo_alias || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))
+  const [text, setText] = useState(Object.entries(settings.acervo_alias_painel || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))
   const go = () => {
     const value = Object.fromEntries(text.split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && v))
-    save(api.upsert('settings', { key: 'acervo_alias', value }))
+    save(api.upsert('settings', { key: 'acervo_alias_painel', value }))
   }
   return (
     <div className="mt-6">
       <H>Nomes do acervo</H>
-      <p className="text-sm text-prata/70 mb-2">Um por linha, no formato <b>como aparece = nome certo</b>. Serve para juntar apelidos e grafias diferentes do mesmo jogador nos rankings.</p>
+      <p className="text-sm text-prata/70 mb-2">Um por linha, no formato <b>como aparece = nome certo</b>. Serve para juntar apelidos e grafias diferentes do mesmo jogador nos rankings. Vale por cima da lista que já vem no acervo.</p>
       <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} className="font-mono text-sm" />
       <button className="btn-primary w-full mt-2" onClick={go}>Salvar nomes</button>
     </div>

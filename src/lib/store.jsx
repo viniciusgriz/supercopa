@@ -29,7 +29,15 @@ function applyChange(prev, table, type, row, old) {
 }
 
 export function DataProvider({ children }) {
-  const [data, setData] = useState(empty)
+  const [raw, setData] = useState(empty)
+  const [arquivo, setArquivo] = useState(null) // acervo histórico (public/acervo.json)
+  useEffect(() => { fetch('./acervo.json').then((r) => (r.ok ? r.json() : null)).then(setArquivo).catch(() => {}) }, [])
+  // as edições antigas vêm do arquivo do acervo; o banco guarda a edição em andamento
+  const data = useMemo(() => {
+    if (!arquivo) return raw
+    const nums = new Set(arquivo.editions.map((e) => e.number))
+    return { ...raw, editions: [...raw.editions.filter((e) => e.is_current || !nums.has(e.number)), ...arquivo.editions] }
+  }, [raw, arquivo])
   const [status, setStatus] = useState('loading') // loading | ready | error
   const [offset, setOffset] = useState(0) // servidor - aparelho, em ms
   const [online, setOnline] = useState(true)
@@ -93,7 +101,14 @@ export function DataProvider({ children }) {
     return eds.find((e) => e.is_current) || [...eds].sort((a, b) => b.year - a.year)[0] || null
   }, [data.editions])
 
-  const settings = useMemo(() => Object.fromEntries(data.settings.map((s) => [s.key, s.value])), [data.settings])
+  const settings = useMemo(() => {
+    const st = Object.fromEntries(data.settings.map((s) => [s.key, s.value]))
+    if (arquivo) {
+      st.selecao_historica = arquivo.selecao
+      st.acervo_alias = { ...arquivo.alias, ...(st.acervo_alias_painel || {}) }
+    }
+    return st
+  }, [data.settings, arquivo])
 
   const value = useMemo(() => ({ data, status, offset, online, current, settings, reload: load, local }), [data, status, offset, online, current, settings, load, local])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

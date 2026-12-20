@@ -36,7 +36,7 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
   const archived = editions.filter((e) => e.archive).sort((a, b) => (a.number || 0) - (b.number || 0))
   for (const e of archived) {
     const a = e.archive
-    for (const [n, t, v] of a.scorers || []) { const r = get(n); const x = edEntry(r, e); x.G += v; r.G += v; if (t) x.team = t }
+    for (const [n, t, v, flag] of a.scorers || []) { const r = get(n); const x = edEntry(r, e); x.G += v; r.G += v; if (t) x.team = t; if (flag === 'parcial') x.partial = true }
     for (const [n, t, v] of a.assists || []) { const r = get(n); const x = edEntry(r, e); x.A += v; r.A += v; if (t && !x.team) x.team = t }
     for (const w of a.awards || []) {
       if (w.hidden || w.label === 'Campeão') continue
@@ -59,17 +59,38 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
   }
   const byName = new Map(players.map((p) => [norm(canon(p.name)), p]))
   const sel = settings.selecao_historica?.players || []
-  for (const p of sel) { const r = get(p.name); r.selecao = p }
+  for (const p of sel) {
+    const r = get(p.name); r.selecao = p
+    const b = p.base
+    if (!b) continue
+    // Totais até a edição b.upTo, publicados nos cards: o que não está detalhado por edição vira um bloco "sem divisão".
+    r.base = b
+    const early = [...r.eds.values()].filter((x) => (x.e.number || 0) <= b.upTo)
+    if (b.G != null) {
+      const known = early.reduce((n, x) => n + x.G, 0)
+      const missing = archived.filter((e) => e.number <= b.upTo && !early.some((x) => x.e.id === e.id && x.G && !x.partial)).map((e) => e.number)
+      const rest = b.G - known
+      if (rest > 0) {
+        r.G += rest
+        r.rest = { G: rest, eds: missing, upTo: b.upTo }
+      }
+    }
+  }
   const list = [...recs.values()].map((r) => {
     const count = (label) => r.awards.filter((w) => w.label === label).length
+    const later = [...r.eds.values()].filter((x) => r.base && (x.e.number || 0) > r.base.upTo)
+    const T = r.base?.T != null ? Math.max(r.base.T, r.titles.filter((e) => e.number <= r.base.upTo).length) + r.titles.filter((e) => e.number > r.base.upTo).length : r.titles.length
+    const history = [...r.eds.values()].sort((a, b) => (b.e.number || 0) - (a.e.number || 0))
+    if (r.rest) history.push({ e: null, rest: r.rest, G: r.rest.G, A: 0, awards: [], champion: false })
     return {
       ...r,
       GA: r.G + r.A,
-      T: r.titles.length,
+      T,
       mvp: count('Melhor jogador'), art: count('Artilheiro'), golAward: count('Melhor goleiro'),
-      edCount: [...r.eds.values()].length,
+      edCount: r.base ? r.base.eds + later.length : r.eds.size,
+      edKnown: !!r.base,
       player: byName.get(r.key) || null,
-      history: [...r.eds.values()].sort((a, b) => (b.e.number || 0) - (a.e.number || 0)),
+      history,
     }
   })
   const complete = archived.filter((e) => e.archive.coverage !== 'parcial')

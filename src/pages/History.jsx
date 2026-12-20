@@ -9,6 +9,8 @@ import { Avatar, Card, Crest, Empty, MatchRow, SectionTitle, StandingsTable, Tab
 import { AwardList } from './Awards'
 
 const pad = (n) => String(n ?? '').padStart(2, '0')
+const listNums = (ns) => (ns.length > 2 && ns[ns.length - 1] - ns[0] === ns.length - 1 ? `${ns[0]} a ${ns[ns.length - 1]}` : ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}` : `${ns[0]}`)
+const edsLabel = (r) => `${r.edCount} ${r.edKnown ? (r.edCount === 1 ? 'participação' : 'participações') : r.edCount === 1 ? 'edição com registro' : 'edições com registro'}`
 const byNewest = (a, b) => (b.number || 0) - (a.number || 0) || b.year - a.year
 const periodOf = (e) => {
   if (e.archive?.period) return e.archive.period
@@ -170,7 +172,7 @@ function Rankings({ acervo }) {
   const note = k === 'T'
     ? `Títulos contam só as edições com elenco campeão cadastrado: ${acervo.titleEds.map(edTitle).join(', ') || 'nenhuma ainda'}.`
     : k === 'mvp' || k === 'art' ? 'Prêmios de melhor jogador e de artilheiro de cada edição.'
-      : `Soma completa de ${acervo.complete.map(edTitle).join(', ')}${acervo.partial.length ? `. De ${acervo.partial.map(edTitle).join(', ')}, só o artilheiro entra por enquanto` : ''}. A edição 2027 entra sozinha conforme os jogos acontecem.`
+      : `Soma completa de ${acervo.complete.map(edTitle).join(', ')}. Das edições 1 a 3 entram os artilheiros, a parcial do 1º dia do Brasileirão e, para quem está na seleção histórica, o total publicado em julho de 2025 menos o que já está detalhado. A edição 2027 entra sozinha conforme os jogos acontecem.`
   return (
     <div className="space-y-3">
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
@@ -184,7 +186,7 @@ function Rankings({ acervo }) {
             <Initials name={r.name} size={36} photo={r.selecao?.photo} />
             <div className="flex-1 min-w-0">
               <p className="text-white font-semibold truncate">{r.name}</p>
-              <p className="text-[11px] text-prata/55 truncate">{r.edCount} {r.edCount === 1 ? 'edição' : 'edições'} com registro{k === 'GA' ? ` · ${r.G} G · ${r.A} A` : ''}</p>
+              <p className="text-[11px] text-prata/55 truncate">{edsLabel(r)}{k === 'GA' ? ` · ${r.G} G · ${r.A} A` : ''}</p>
             </div>
             <span className="font-display font-black text-xl text-white tabular-nums">{r.value}</span>
           </Link>
@@ -210,7 +212,7 @@ function Directory({ acervo }) {
             <Initials name={r.name} size={38} photo={r.selecao?.photo} />
             <div className="flex-1 min-w-0">
               <p className="text-white font-semibold truncate">{r.name}{r.player && <span className="ml-2 text-[10px] uppercase tracking-wider text-violeta">2027</span>}</p>
-              <p className="text-[11px] text-prata/55 truncate">{[r.aka.size ? [...r.aka].slice(0, 2).join(', ') : null, `${r.edCount} ${r.edCount === 1 ? 'edição' : 'edições'} com registro`, r.selecao && 'seleção histórica'].filter(Boolean).join(' · ')}</p>
+              <p className="text-[11px] text-prata/55 truncate">{[r.aka.size ? [...r.aka].slice(0, 2).join(', ') : null, edsLabel(r), r.selecao && 'seleção histórica'].filter(Boolean).join(' · ')}</p>
             </div>
             <span className="text-xs text-prata/70 tabular-nums">{r.G} G · {r.A} A</span>
           </Link>
@@ -297,13 +299,13 @@ function ListBlock({ title, rows, unit, acervo }) {
     <section className="panel overflow-hidden">
       <h2 className="px-4 pt-4 pb-2 font-semibold text-white">{title}</h2>
       <ol>
-        {shown.map(([n, t, v]) => {
+        {shown.map(([n, t, v, flag]) => {
           const pos = rows.findIndex((x) => x[2] === v) + 1
           return (
             <li key={n + t} className="flex items-center gap-3 px-4 py-2 border-t border-line/50">
               <span className={`w-6 text-sm font-bold ${pos <= 3 ? 'text-ouro2' : 'text-prata/50'}`}>{pos}º</span>
               <Initials name={n} size={32} />
-              <div className="flex-1 min-w-0"><PlayerName name={n} acervo={acervo} className="text-white font-semibold" />{t && <p className="text-[11px] text-prata/55">{t}</p>}</div>
+              <div className="flex-1 min-w-0"><PlayerName name={n} acervo={acervo} className="text-white font-semibold" />{(t || flag) && <p className="text-[11px] text-prata/55">{[t, flag === 'parcial' && 'parcial do 1º dia'].filter(Boolean).join(' · ')}</p>}</div>
               <span className="text-sm font-bold text-white tabular-nums">{v} {unit(v)}</span>
             </li>
           )
@@ -393,6 +395,7 @@ function ArchiveEdition({ e }) {
       )}
 
       <ListBlock title="Artilharia" rows={a.scorers?.length > 1 ? a.scorers : null} unit={(v) => (v === 1 ? 'gol' : 'gols')} acervo={acervo} />
+      {a.partial_note && <p className="text-xs text-prata/55 -mt-2">{a.partial_note}</p>}
       <ListBlock title="Assistências" rows={a.assists} unit={(v) => (v === 1 ? 'assist.' : 'assist.')} acervo={acervo} />
 
       {a.teams?.length > 0 && (
@@ -467,20 +470,29 @@ function LiveEdition({ id }) {
 // Trajetória de um jogador no acervo (usada no perfil e na ficha do acervo).
 export function Trajetoria({ rec }) {
   if (!rec) return <Empty>Nenhum registro deste nome no acervo das edições anteriores.</Empty>
-  const tiles = [['Gols', rec.G], ['Assist.', rec.A], ['G + A', rec.GA], ['Edições', rec.edCount], ['Títulos', rec.T], ['MVPs', rec.mvp]]
+  const tiles = [['Gols', rec.G], ['Assist.', rec.A], ['G + A', rec.GA], [rec.edKnown ? 'Participações' : 'Edições c/ registro', rec.edCount], ['Títulos', rec.T], ['MVPs', rec.mvp]]
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2">
         {tiles.map(([l, v]) => <div key={l} className="panel px-3 py-3 text-center"><div className="font-display font-black text-2xl text-white">{v}</div><div className="text-[11px] text-prata/60">{l}</div></div>)}
       </div>
       <Card className="overflow-hidden">
-        {rec.history.map((h) => (
+        {rec.history.map((h) => h.rest ? (
+          <div key="rest" className="flex items-center gap-3 px-4 py-3 border-b border-line/50 last:border-0">
+            <span className="w-12 h-12 rounded-lg bg-white/5 border border-white/10 grid place-items-center font-display font-black text-prata/70 shrink-0">{h.rest.eds.length > 2 && h.rest.eds[h.rest.eds.length - 1] - h.rest.eds[0] === h.rest.eds.length - 1 ? `${h.rest.eds[0]}–${h.rest.eds[h.rest.eds.length - 1]}` : h.rest.eds.join('·')}</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] uppercase tracking-widest text-prata/55">Edições {listNums(h.rest.eds)}</p>
+              <p className="text-white font-semibold">{h.G} {h.G === 1 ? 'gol' : 'gols'} sem divisão por edição</p>
+              <p className="text-xs text-prata/60">Pelo total até a {h.rest.upTo}ª edição publicado na seleção histórica (jul/2025)</p>
+            </div>
+          </div>
+        ) : (
           <Link key={h.e.id} to={h.e.is_current ? '/' : `/historico/${h.e.id}`} className="flex items-center gap-3 px-4 py-3 border-b border-line/50 last:border-0 hover:bg-white/[0.03]">
             {h.e.cover_url ? <img src={h.e.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" /> : <img src="./logo.png" alt="" className="w-12 h-12 shrink-0" />}
             <div className="flex-1 min-w-0">
               <p className="text-[11px] uppercase tracking-widest text-prata/55">{periodOf(h.e)}{h.team ? ` · ${h.team}` : ''}</p>
               <p className="text-white font-semibold truncate">{edTitle(h.e)}</p>
-              <p className="text-xs text-prata/70">{[h.G && `${h.G} ${h.G === 1 ? 'gol' : 'gols'}`, h.A && `${h.A} assist.`, ...h.awards, h.champion && 'Campeão'].filter(Boolean).join(' · ') || 'Participação registrada'}</p>
+              <p className="text-xs text-prata/70">{[h.G && `${h.G} ${h.G === 1 ? 'gol' : 'gols'}${h.partial ? ' (parcial do 1º dia)' : ''}`, h.A && `${h.A} assist.`, ...h.awards, h.champion && 'Campeão'].filter(Boolean).join(' · ') || 'Participação registrada'}</p>
             </div>
             {(h.champion || h.awards.length > 0) && <Trophy size={16} className={h.champion ? 'text-ouro2' : 'text-violeta'} />}
           </Link>
@@ -512,7 +524,7 @@ export function AcervoPlayer() {
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-widest text-violeta font-bold">Acervo da Supercopa</p>
           <h1 className="font-display font-black italic uppercase text-3xl text-white leading-none break-words">{rec.name}</h1>
-          <p className="text-sm text-prata/70 mt-1">{rec.edCount} {rec.edCount === 1 ? 'edição' : 'edições'} com registro</p>
+          <p className="text-sm text-prata/70 mt-1">{edsLabel(rec)}</p>
         </div>
       </section>
       <Trajetoria rec={rec} />

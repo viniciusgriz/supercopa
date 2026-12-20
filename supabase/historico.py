@@ -38,7 +38,9 @@ EDITIONS = [
                       awards=[{"label": "Campeão", "name": "Flamengo"}, {"label": "Artilheiro", "name": "Coxinha", "detail": "9 gols"},
                               {"label": "Melhor jogador", "name": "Gatto"}, {"label": "Melhor goleiro", "name": "Nando Baiano"},
                               {"label": "Revelação", "name": "Igor Hasse"}],
-                      scorers=[["Coxinha", "", 9]],
+                      scorers=[["Coxinha", "", 9], ["Betinho", "", 5, "parcial"], ["Arthur Gatto", "", 5, "parcial"], ["Finha", "", 4, "parcial"],
+                               ["Rafael Leodino", "", 4, "parcial"], ["João Vilela", "", 3, "parcial"], ["Matheus Castro", "", 2, "parcial"]],
+                      partial_note="Coxinha: total da edição (artilheiro). Os demais: artilharia parcial do 1º dia, publicada nos stories em 09/01/2024.",
                       photos=[{"url": "historia/fotos/2024-artilheiro-coxinha.jpg", "caption": "Coxinha, artilheiro com 9 gols"}],
                       pending="Números completos ainda em busca no acervo.",
                       coverage="parcial")),
@@ -178,19 +180,19 @@ SELECAO = {
     "title": "Seleção histórica",
     "subtitle": "Votação do público · julho de 2025",
     "players": [
-        {"name": "Nando Baiano", "position": "Goleiro", "votes": 86, "total": 245, "pct": 35, "photo": "selecao/nando-baiano.jpg",
+        {"name": "Nando Baiano", "position": "Goleiro", "votes": 86, "total": 245, "pct": 35, "photo": "selecao/nando-baiano.jpg", "base": {"upTo": 4, "eds": 4, "T": 0},
          "lines": ["1 melhor goleiro", "4 participações", "Vice (Vasco)"]},
-        {"name": "Taroba", "position": "Zagueiro", "votes": 91, "total": 188, "pct": 48, "photo": "selecao/taroba.jpg",
+        {"name": "Taroba", "position": "Zagueiro", "votes": 91, "total": 188, "pct": 48, "photo": "selecao/taroba.jpg", "base": {"upTo": 4, "eds": 4, "T": 0},
          "lines": ["1 MVP", "4 participações", "1 vice (Holanda)"]},
-        {"name": "Cabeça", "position": "Zagueiro", "votes": 115, "total": 262, "pct": 44, "photo": "selecao/cabeca.jpg",
+        {"name": "Cabeça", "position": "Zagueiro", "votes": 115, "total": 262, "pct": 44, "photo": "selecao/cabeca.jpg", "base": {"upTo": 4, "eds": 4, "T": 1},
          "lines": ["1 título", "4 participações", "1 vice (Holanda)"]},
-        {"name": "Gatto", "position": "Meio-campo", "votes": 71, "total": 163, "pct": 43, "photo": "selecao/gatto.jpg",
+        {"name": "Gatto", "position": "Meio-campo", "votes": 71, "total": 163, "pct": 43, "photo": "selecao/gatto.jpg", "base": {"upTo": 4, "eds": 4, "G": 11, "T": 2},
          "lines": ["11 gols", "2 MVP", "2 títulos", "4 participações", "Vice (Vasco)"]},
-        {"name": "Griz", "position": "Ponta esquerda", "votes": 102, "total": 181, "pct": 56, "photo": "selecao/griz.jpg",
+        {"name": "Griz", "position": "Ponta esquerda", "votes": 102, "total": 181, "pct": 56, "photo": "selecao/griz.jpg", "base": {"upTo": 4, "eds": 4, "G": 12, "T": 0},
          "lines": ["12 gols", "1 artilharia", "4 participações", "Vice (Sport)"]},
-        {"name": "Bernardo Sarmento", "position": "Ponta direita", "votes": 65, "total": 165, "pct": 39, "photo": "selecao/bernardo-sarmento.jpg",
+        {"name": "Bernardo Sarmento", "position": "Ponta direita", "votes": 65, "total": 165, "pct": 39, "photo": "selecao/bernardo-sarmento.jpg", "base": {"upTo": 4, "eds": 3, "G": 6},
          "lines": ["6 gols", "3 participações"]},
-        {"name": "Galego", "position": "Centroavante", "votes": 94, "total": 175, "pct": 54, "photo": "selecao/galego.jpg",
+        {"name": "Galego", "position": "Centroavante", "votes": 94, "total": 175, "pct": 54, "photo": "selecao/galego.jpg", "base": {"upTo": 4, "eds": 4, "G": 26, "T": 3},
          "lines": ["26 gols", "1 artilharia", "3 títulos (único)", "4 participações"]},
     ],
 }
@@ -234,6 +236,7 @@ ALIAS = {
     "Heitor": "Heitor Griz",
     "Normande": "João Normande",
     "Dos anjos": "Dos Anjos",
+    "Rafael Leodino": "Leodino",
 }
 
 
@@ -249,7 +252,8 @@ COLS = ["year", "number", "name", "subtitle", "champion_name", "runner_up_name",
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "json":
-        print(json.dumps({"editions": EDITIONS, "selecao": SELECAO, "alias": ALIAS}, ensure_ascii=False))
+        eds = [dict(e, id=f"ed-{e['number']}", is_current=False) for e in EDITIONS]
+        print(json.dumps({"editions": eds, "selecao": SELECAO, "alias": ALIAS}, ensure_ascii=False, separators=(",", ":")))
         sys.exit()
     out = ["delete from editions where archive is not null and is_current = false;"]
     for e in EDITIONS:
