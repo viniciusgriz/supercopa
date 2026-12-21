@@ -8,6 +8,11 @@ import { buildAcervo, edTitle, norm, rankBy } from '../lib/acervo'
 import { Avatar, Card, Crest, Empty, MatchRow, SectionTitle, StandingsTable, Tabs, UnderTabs } from '../components/ui'
 import { AwardList } from './Awards'
 
+const KO = ['Quartas de final', 'Semifinal', 'Final']
+const logText = (l) => {
+  const parts = [l.G && `${l.G} ${l.G === 1 ? 'gol' : 'gols'}`, l.A && `${l.A} assist.`, l.Y && 'amarelo', l.R && 'vermelho'].filter(Boolean).join(', ')
+  return `${parts} × ${l.opp}${KO.includes(l.m.stage) ? ` (${l.m.stage.toLowerCase()})` : ''}`
+}
 const pad = (n) => String(n ?? '').padStart(2, '0')
 const listNums = (ns) => (ns.length > 2 && ns[ns.length - 1] - ns[0] === ns.length - 1 ? `${ns[0]} a ${ns[ns.length - 1]}` : ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}` : `${ns[0]}`)
 const edsLabel = (r) => `${r.edCount} ${r.edKnown ? (r.edCount === 1 ? 'participação' : 'participações') : r.edCount === 1 ? 'edição com registro' : 'edições com registro'}`
@@ -316,6 +321,94 @@ function ListBlock({ title, rows, unit, acervo }) {
   )
 }
 
+const wd = (d) => (d ? ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(`${d}T12:00:00`).getDay()] + ` ${d.slice(8, 10)}/${d.slice(5, 7)}` : '')
+const ABBR = { 'Real Madrid': 'RMA', 'Borussia Dortmund': 'BVB', 'Atlético de Madrid': 'ATM', 'Inter Miami': 'MIA', 'Estados Unidos': 'EUA', 'Santa Cruz': 'STA', 'Carlos Barbosa': 'CBA', 'Praia Clube': 'PRA', Atlântico: 'ATL' }
+const abbr = (t) => ABBR[t] || t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3).toUpperCase()
+
+function TeamTag({ name }) {
+  return <span className="w-8 h-8 rounded-full bg-white/8 border border-white/15 grid place-items-center text-[10px] font-bold text-prata shrink-0">{abbr(name)}</span>
+}
+
+function ArchiveMatch({ m, acervo }) {
+  const [open, setOpen] = useState(false)
+  const has = m.events?.length > 0
+  const winner = m.winner || (m.pens ? (m.pens[0] > m.pens[1] ? m.home : m.away) : m.hs > m.as ? m.home : m.as > m.hs ? m.away : null)
+  const side = (s) => (m.events || []).filter((ev) => ev.side === s)
+  const sub = [m.pens ? `Pênaltis ${m.pens[0]} × ${m.pens[1]}` : m.winner && (m.hs == null || m.hs === m.as) ? `${m.winner} avançou` : '', m.note].filter(Boolean)
+  const evLine = (ev, i) => (
+    <p key={i} className="text-[13px] text-prata/85 leading-snug">
+      {ev.t === 'gol' ? <span className="mr-1">⚽</span> : <span className={`inline-block w-2.5 h-3.5 rounded-[2px] mr-1.5 align-[-2px] ${ev.t === 'amarelo' ? 'bg-yellow-300' : 'bg-red-500'}`} />}
+      <PlayerName name={ev.p} acervo={acervo} className="text-white" />{ev.n > 1 && ` ×${ev.n}`}
+      {ev.ast && <span className="text-prata/55"> · assist. {ev.ast}</span>}
+    </p>
+  )
+  return (
+    <div className="border-t border-line/50">
+      <button type="button" onClick={() => has && setOpen(!open)} className={`w-full text-left px-4 py-3 ${has ? 'active:bg-white/5' : 'cursor-default'}`}>
+        <p className="text-[10px] uppercase tracking-widest text-prata/50 mb-1.5 text-center">{[wd(m.date), m.time, m.group && `Grupo ${m.group}`, m.label].filter(Boolean).join(' · ')}</p>
+        <div className="flex items-center gap-2">
+          <span className={`flex-1 min-w-0 text-right text-[14px] truncate ${winner === m.home ? 'text-white font-semibold' : 'text-prata/80'}`}>{m.home}</span>
+          <TeamTag name={m.home} />
+          <span className="font-display font-black text-xl text-white w-14 text-center tabular-nums">{m.hs == null ? '–' : `${m.hs}×${m.as}`}</span>
+          <TeamTag name={m.away} />
+          <span className={`flex-1 min-w-0 text-[14px] truncate ${winner === m.away ? 'text-white font-semibold' : 'text-prata/80'}`}>{m.away}</span>
+        </div>
+        {sub.length > 0 && <p className="text-[11px] text-center text-prata/55 mt-1">{sub.join(' · ')}</p>}
+        {has && <p className="text-[11px] text-center text-violeta mt-1">{open ? 'Esconder lances' : 'Ver lances'}</p>}
+      </button>
+      {open && (
+        <div className="grid grid-cols-2 gap-3 px-4 pb-3">
+          <div className="space-y-1">{side('h').map(evLine)}</div>
+          <div className="space-y-1">{side('a').map(evLine)}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ArchiveMatches({ a, acervo }) {
+  const stages = [...new Set(a.matches.map((m) => m.stage))]
+  const first = stages.filter((s) => !KO.includes(s))
+  const ko = stages.filter((s) => KO.includes(s))
+  const [sel, setSel] = useState(first[0])
+  const groups = [...new Set(a.matches.filter((m) => m.stage === sel && m.group).map((m) => m.group))]
+  const [grp, setGrp] = useState('')
+  const list = a.matches.filter((m) => m.stage === sel && (!grp || m.group === grp))
+  const withEvents = a.matches.filter((m) => m.events?.length).length
+  return (
+    <>
+      {ko.length > 0 && (
+        <section className="panel overflow-hidden">
+          <h2 className="px-4 pt-4 pb-2 font-semibold text-white">Mata-mata</h2>
+          {ko.map((st) => (
+            <div key={st}>
+              <p className="px-4 pt-2 text-[11px] uppercase tracking-[0.2em] text-violeta font-bold">{st}</p>
+              {a.matches.filter((m) => m.stage === st).map((m, i) => <ArchiveMatch key={i} m={m} acervo={acervo} />)}
+            </div>
+          ))}
+        </section>
+      )}
+      {first.length > 0 && (
+        <section className="panel overflow-hidden">
+          <div className="px-4 pt-4 pb-2 flex items-baseline justify-between gap-2"><h2 className="font-semibold text-white">Primeira fase · jogos</h2><span className="text-[11px] text-prata/50">{a.matches.filter((m) => !KO.includes(m.stage)).length} jogos</span></div>
+          {first.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-2">
+              {first.map((st) => <button key={st} onClick={() => setSel(st)} className={`px-3 py-1 rounded-full text-[13px] whitespace-nowrap border ${sel === st ? 'bg-white text-midnight border-white font-semibold' : 'border-line text-prata/80'}`}>{st}</button>)}
+            </div>
+          )}
+          {groups.length > 1 && (
+            <div className="flex gap-2 px-4 pb-2">
+              {['', ...groups].map((g) => <button key={g || 'todos'} onClick={() => setGrp(g)} className={`px-3 py-1 rounded-full text-[12px] border ${grp === g ? 'bg-violeta/30 text-white border-violeta' : 'border-line text-prata/70'}`}>{g ? `Grupo ${g}` : 'Todos'}</button>)}
+            </div>
+          )}
+          {list.map((m, i) => <ArchiveMatch key={`${sel}-${i}`} m={m} acervo={acervo} />)}
+        </section>
+      )}
+      <p className="text-xs text-prata/50 -mt-1">Jogos do Copa Fácil{withEvents ? `; ${withEvents} com lances registrados (toque para ver)` : ''}.</p>
+    </>
+  )
+}
+
 function ArchiveEdition({ e }) {
   const a = e.archive
   const acervo = useAcervo()
@@ -387,18 +480,7 @@ function ArchiveEdition({ e }) {
         </section>
       ))}
 
-      {a.knockout?.length > 0 && (
-        <section className="panel overflow-hidden">
-          <h2 className="px-4 pt-4 pb-1 font-semibold text-white">Mata-mata</h2>
-          {a.knockout.map((k) => (
-            <div key={k.label} className="px-4 py-3 border-t border-line/50">
-              <p className="text-[11px] uppercase tracking-widest text-prata/55 mb-1 text-center">{k.label}</p>
-              <div className="flex items-center gap-3"><span className="flex-1 text-right text-white font-semibold">{k.home}</span><span className="font-display font-black text-xl text-white">{k.score.replace(' × ', '×')}</span><span className="flex-1 text-white font-semibold">{k.away}</span></div>
-            </div>
-          ))}
-          {a.final_note && !a.final && <p className="px-4 py-3 border-t border-line/50 text-xs text-prata/60">{a.final_note}</p>}
-        </section>
-      )}
+      {a.matches?.length > 0 && <ArchiveMatches a={a} acervo={acervo} />}
 
       <ListBlock title="Artilharia" rows={a.scorers?.length > 1 ? a.scorers : null} unit={(v) => (v === 1 ? 'gol' : 'gols')} acervo={acervo} />
       {a.partial_note && <p className="text-xs text-prata/55 -mt-2">{a.partial_note}</p>}
@@ -499,6 +581,7 @@ export function Trajetoria({ rec }) {
               <p className="text-[11px] uppercase tracking-widest text-prata/55">{periodOf(h.e)}{h.team ? ` · ${h.team}` : ''}</p>
               <p className="text-white font-semibold truncate">{edTitle(h.e)}</p>
               <p className="text-xs text-prata/70">{[h.G && `${h.G} ${h.G === 1 ? 'gol' : 'gols'}${h.partial ? ' (parcial do 1º dia)' : ''}`, h.A && `${h.A} assist.`, ...h.awards, h.champion && 'Campeão'].filter(Boolean).join(' · ') || 'Participação registrada'}</p>
+              {h.log?.length > 0 && <p className="text-[11px] text-prata/55 mt-0.5">{h.log.map(logText).join(' · ')}</p>}
             </div>
             {(h.champion || h.awards.length > 0) && <Trophy size={16} className={h.champion ? 'text-ouro2' : 'text-violeta'} />}
           </Link>

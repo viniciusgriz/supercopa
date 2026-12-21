@@ -3,6 +3,7 @@
 # (artilheiros de cada edição, 05/07/2025; seleção histórica, 10/07/2025) e o que o Griz informou em 20/12/2026.
 # Gera o SQL com:  python3 historico.py > 003_historico.sql
 import json, sys
+from jogos import MATCHES
 
 def tbl(cols, rows):
     return {"cols": cols, "rows": [dict(zip(["team"] + cols, r)) for r in rows]}
@@ -44,7 +45,7 @@ EDITIONS = [
                       photos=[{"url": "historia/fotos/2024-artilheiro-coxinha.jpg", "caption": "Coxinha, artilheiro com 9 gols"}],
                       pending="Números completos ainda em busca no acervo.",
                       coverage="parcial")),
-    dict(year=2024, number=4, name="Supercopa Racha", subtitle="Supernordestão 2024", champion_name="CSA", runner_up_name="Sport",
+    dict(year=2024, number=4, name="Supercopa Racha", subtitle="Supernordestão 2024", champion_name="CSA", runner_up_name="Sport", venue="Grand Bahama, Barra de São Miguel",
          starts_at="2024-12-20T12:00:00-03:00", ends_at="2024-12-22T22:00:00-03:00", cover_url="historia/2024-dez.jpg", status="encerrada",
          archive=dict(period="20–22 Dez 2024", theme="Supernordestão",
                       summary="Edição dos clubes do Nordeste, de 20 a 22 de dezembro de 2024. O Sport terminou a primeira fase invicto na liderança, mas o CSA venceu a final por 1 a 0. Griz foi o artilheiro, com 7 gols; Caio Lopes, o melhor jogador; Matheus Diniz, o melhor goleiro; e Cabeça, a revelação.",
@@ -74,10 +75,10 @@ EDITIONS = [
                               {"url": "historia/fotos/2024-revelacao-cabeca.jpg", "caption": "Cabeça, revelação"}],
                       source="Copa Fácil · Supernordestão 2024",
                       coverage="completo")),
-    dict(year=2025, number=5, name="Supercopa Racha", subtitle="Supermundial 2025", champion_name="Real Madrid",
+    dict(year=2025, number=5, name="Supercopa Racha", subtitle="Supermundial 2025", champion_name="Real Madrid", runner_up_name="Inter Miami", venue="Grand Bahama",
          starts_at="2025-07-19T12:00:00-03:00", ends_at="2025-07-20T22:00:00-03:00", cover_url="historia/2025.jpg", status="encerrada",
          archive=dict(period="19–20 Jul 2025", theme="Supermundial",
-                      summary="A quinta edição trouxe clubes do mundo inteiro, em 19 e 20 de julho de 2025. O Real Madrid terminou a primeira fase na liderança e ficou com o título. Pedro Assis foi o artilheiro, com 4 gols; Caio Bebeto levou a Bola de Ouro e Matheus Diniz voltou a ser o melhor goleiro.",
+                      summary="A quinta edição trouxe clubes do mundo inteiro, em 19 e 20 de julho de 2025. O Real Madrid terminou a primeira fase na liderança, passou pelo PSG na semifinal depois de um 2 a 2 e venceu o Inter Miami por 2 a 0 na final. Pedro Assis foi o artilheiro, com 4 gols; Caio Bebeto levou a Bola de Ouro e Matheus Diniz voltou a ser o melhor goleiro.",
                       awards=[{"label": "Campeão", "name": "Real Madrid"}, {"label": "Artilheiro", "name": "Pedro Assis", "detail": "4 gols"},
                               {"label": "Melhor jogador", "name": "Caio Bebeto"}, {"label": "Melhor goleiro", "name": "Matheus Diniz"},
                               {"label": "Revelação", "name": "Filgueira"}, {"label": "Puskás", "name": "Dos anjos"},
@@ -87,9 +88,7 @@ EDITIONS = [
                           ["Real Madrid", 10, 4, 3, 1, 0], ["PSG", 9, 4, 3, 0, 1], ["Flamengo", 6, 4, 2, 0, 2], ["Inter Miami", 6, 4, 2, 0, 2],
                           ["Borussia Dortmund", 5, 4, 1, 2, 1], ["Chelsea", 4, 4, 1, 1, 2], ["Atlético de Madrid", 3, 4, 1, 0, 3],
                           ["Palmeiras", 2, 4, 0, 2, 2]]))],
-                      knockout=[{"label": "Semifinal 1", "home": "PSG", "away": "Real Madrid", "score": "2 × 2"},
-                                {"label": "Semifinal 2", "home": "Flamengo", "away": "Inter Miami", "score": "1 × 1"}],
-                      final_note="Placar da final em confirmação.",
+                      final={"home": "Real Madrid", "away": "Inter Miami", "score": "2 × 0"},
                       scorers=[["Assis", "Real Madrid", 4], ["Dos anjos", "Chelsea", 4], ["João Farmácia", "Inter Miami", 4], ["Coxinha", "Real Madrid", 4],
                                ["Márcio Neto", "Flamengo", 3], ["Luís pedro", "Real Madrid", 3], ["Betinho", "Atlético de Madrid", 3],
                                ["Kadu", "Real Madrid", 2], ["Cabeça", "PSG", 2], ["Marlon", "PSG", 2], ["Davi Vilela", "Atlético de Madrid", 2],
@@ -106,7 +105,7 @@ EDITIONS = [
                                ["Gayo", "Palmeiras", 1]],
                       source="Copa Fácil · Supermundial Supercopa",
                       coverage="completo")),
-    dict(year=2026, number=6, name="Supercopa Racha", subtitle="Supercopa do Mundo 2026", champion_name="França", runner_up_name="Japão",
+    dict(year=2026, number=6, name="Supercopa Racha", subtitle="Supercopa do Mundo 2026", champion_name="França", runner_up_name="Japão", venue="Grand Bahama",
          starts_at="2026-01-10T12:00:00-03:00", ends_at="2026-01-11T22:00:00-03:00", cover_url="historia/2026.jpg", status="encerrada",
          archive=dict(period="10–11 Jan 2026", theme="Copa do Mundo",
                       summary="A Copa do Mundo voltou em janeiro de 2026. França e Japão saíram do Grupo A e decidiram o título: 6 a 4 para a França. Caio Valença fez 10 gols e foi o artilheiro, PH foi o melhor jogador e Felipe Tenório o melhor goleiro. Pelo Japão, Taroba liderou as assistências, com 6.",
@@ -140,11 +139,11 @@ EDITIONS = [
                                ["Griz", "Estados Unidos", 1], ["Igor hasse", "Alemanha", 1]],
                       source="Copa Fácil · Supercopa do Mundo",
                       coverage="completo")),
-    dict(year=2026, number=7, name="Supercopa Racha", subtitle="Supercopa de Futsal 2026", champion_name="Carlos Barbosa",
+    dict(year=2026, number=7, name="Supercopa Racha", subtitle="Supercopa de Futsal 2026", champion_name="Carlos Barbosa", runner_up_name="Jaraguá",
          starts_at="2026-09-25T12:00:00-03:00", ends_at="2026-09-26T22:00:00-03:00", cover_url="historia/2026-futsal.jpg", status="encerrada",
          venue="Ginásio Arivaldo Maia",
          archive=dict(period="25–26 Set 2026", theme="Futsal",
-                      summary="A sétima edição foi para a quadra: a Supercopa Arivaldo Maia de Futsal reuniu dez equipes em dois dias no Ginásio Arivaldo Maia, em 25 e 26 de setembro de 2026. O Carlos Barbosa, terceiro do Grupo A, ficou com o título. Pedro Assis, do campeão, foi o artilheiro, com 8 gols; Juan, o melhor jogador; e Caio Rezende, também do Carlos Barbosa, o melhor goleiro.",
+                      summary="A sétima edição foi para a quadra: a Supercopa Arivaldo Maia de Futsal reuniu dez equipes em dois dias no Ginásio Arivaldo Maia, em 25 e 26 de setembro de 2026. O Carlos Barbosa, terceiro do Grupo A, eliminou Corinthians e Traipu no mata-mata e venceu o Jaraguá por 3 a 1 na final. Pedro Assis, do campeão, foi o artilheiro, com 8 gols; Juan, o melhor jogador; e Caio Rezende, também do Carlos Barbosa, o melhor goleiro.",
                       awards=[{"label": "Campeão", "name": "Carlos Barbosa"}, {"label": "Artilheiro", "name": "Pedro Assis", "detail": "8 gols"}, {"label": "Melhor jogador", "name": "Juan"},
                               {"label": "Melhor goleiro", "name": "Caio Rezende"}],
                       teams=["Jaraguá", "Magnus", "Carlos Barbosa", "Traipu", "Pato", "Cascavel", "Corinthians", "Joinville", "Atlântico", "Praia Clube"],
@@ -171,7 +170,7 @@ EDITIONS = [
                                ["Guibe", "Cascavel", 1], ["Pedro Leão", "Cascavel", 1], ["Humberto", "Pato", 1], ["Caio Rezende", "Carlos Barbosa", 1],
                                ["Piu", "Praia Clube", 1], ["Neto Cesmac", "Praia Clube", 1], ["Diniz", "Magnus", 1], ["Denny", "Corinthians", 1],
                                ["Raul", "Traipu", 1], ["Jatobá", "Joinville", 1], ["Marlon", "Joinville", 1], ["Taroba", "Corinthians", 1]],
-                      pending="Adversário e placar da final em confirmação.",
+                      final={"home": "Jaraguá", "away": "Carlos Barbosa", "score": "1 × 3"},
                       source="Copa Fácil · Supercopa Arivaldo Maia de Futsal 2026",
                       coverage="completo")),
 ]
@@ -248,10 +247,54 @@ def q(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
+KO = {"Quartas de final", "Semifinal", "Final"}
+
+
+def attach_matches(e):
+    """Junta os jogos da edição, completa gols pró/contra da classificação e confere com a tabela publicada."""
+    ms = MATCHES.get(e["number"])
+    if not ms:
+        return
+    a = e["archive"]
+    groups = a.get("groups") or []
+    team_group = {r["team"]: g["name"] for g in groups for r in g["rows"]}
+    for m in ms:
+        if m["stage"] not in KO and "group" not in m and len(groups) > 1:
+            gh, ga = team_group.get(m["home"]), team_group.get(m["away"])
+            assert gh == ga, (m, gh, ga)
+            m["group"] = gh.replace("Grupo ", "")
+    stats = {}
+    for m in ms:
+        if m["stage"] in KO or m["hs"] is None:
+            continue
+        for t, gf, ga in ((m["home"], m["hs"], m["as"]), (m["away"], m["as"], m["hs"])):
+            st = stats.setdefault(t, dict(J=0, V=0, E=0, D=0, GP=0, GC=0))
+            st["J"] += 1; st["GP"] += gf; st["GC"] += ga
+            st["V" if gf > ga else "E" if gf == ga else "D"] += 1
+    for g in groups:
+        for r in g["rows"]:
+            st = stats[r["team"]]
+            for k in ("J", "V", "E", "D"):
+                assert r[k] == st[k], (e["number"], r["team"], k, r[k], st[k])
+            assert r["P"] == 3 * st["V"] + st["E"], (e["number"], r["team"])
+            for k in ("GP", "GC"):
+                if k in r:
+                    assert r[k] == st[k], (e["number"], r["team"], k, r[k], st[k])
+                else:
+                    r[k] = st[k]
+            r["SG"] = r["GP"] - r["GC"]
+        if "GP" not in g["cols"]:
+            g["cols"] = g["cols"] + ["GP", "GC", "SG"]
+    a["matches"] = ms
+    a.pop("knockout", None)
+
+
 COLS = ["year", "number", "name", "subtitle", "champion_name", "runner_up_name", "starts_at", "ends_at", "cover_url", "status", "venue", "archive"]
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "json":
+        for e in EDITIONS:
+            attach_matches(e)
         eds = [dict(e, id=f"ed-{e['number']}", is_current=False) for e in EDITIONS]
         print(json.dumps({"editions": eds, "selecao": SELECAO, "alias": ALIAS}, ensure_ascii=False, separators=(",", ":")))
         sys.exit()

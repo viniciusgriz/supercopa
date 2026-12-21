@@ -38,6 +38,22 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
     const a = e.archive
     for (const [n, t, v, flag] of a.scorers || []) { const r = get(n); const x = edEntry(r, e); x.G += v; r.G += v; if (t) x.team = t; if (flag === 'parcial') x.partial = true }
     for (const [n, t, v] of a.assists || []) { const r = get(n); const x = edEntry(r, e); x.A += v; r.A += v; if (t && !x.team) x.team = t }
+    // Lances jogo a jogo (só para mostrar; os totais vêm da artilharia e das assistências oficiais).
+    for (const m of a.matches || []) {
+      for (const ev of m.events || []) {
+        const mine = ev.side === 'h' ? m.home : m.away
+        const opp = ev.side === 'h' ? m.away : m.home
+        const add = (name, k, n) => {
+          const r = get(name); const x = edEntry(r, e)
+          if (!x.team) x.team = mine
+          x.log = x.log || []
+          let l = x.log.find((y) => y.m === m)
+          if (!l) { l = { m, opp, G: 0, A: 0, Y: 0, R: 0 }; x.log.push(l) }
+          l[k] += n
+        }
+        if (ev.t === 'gol') { add(ev.p, 'G', ev.n || 1); if (ev.ast) add(ev.ast, 'A', 1) } else add(ev.p, ev.t === 'amarelo' ? 'Y' : 'R', 1)
+      }
+    }
     for (const w of a.awards || []) {
       if (w.hidden || w.label === 'Campeão') continue
       const r = get(w.name); const x = edEntry(r, e)
