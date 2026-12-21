@@ -249,6 +249,35 @@ def q(v):
 
 KO = {"Quartas de final", "Semifinal", "Final"}
 
+# Escudos e bandeiras recortados das gravações e prints do Copa Fácil enviados pelo Griz (20/12/2026).
+# Real Madrid, PSG e Dortmund usam os mesmos arquivos da edição atual.
+A = "escudos/antigos/"
+CRESTS = {
+    "Real Madrid": "escudos/rma.png", "PSG": "escudos/psg.png", "Borussia Dortmund": "escudos/bvb.png",
+    "Flamengo": A + "flamengo.png", "Inter Miami": A + "inter-miami.png", "Chelsea": A + "chelsea.png",
+    "Atlético de Madrid": A + "atletico-de-madrid.png", "Palmeiras": A + "palmeiras.png",
+    "Sport": A + "sport.png", "CSA": A + "csa.png", "Bahia": A + "bahia.png", "Santa Cruz": A + "santa-cruz.png",
+    "CRB": A + "crb.png", "Vitória": A + "vitoria.png", "Ceará": A + "ceara.png",
+    "França": A + "franca.png", "Japão": A + "japao.png", "Holanda": A + "holanda.png", "Brasil": A + "brasil.png",
+    "Inglaterra": A + "inglaterra.png", "Espanha": A + "espanha.png", "Portugal": A + "portugal.png",
+    "Alemanha": A + "alemanha.png", "Argentina": A + "argentina.png", "Estados Unidos": A + "estados-unidos.png",
+    "Jaraguá": A + "jaragua.png", "Magnus": A + "magnus.png", "Carlos Barbosa": A + "carlos-barbosa.png",
+    "Traipu": A + "traipu.png", "Pato": A + "pato.png", "Cascavel": A + "cascavel.png", "Corinthians": A + "corinthians.png",
+    "Joinville": A + "joinville.png", "Atlântico": A + "atlantico.png", "Praia Clube": A + "praia-clube.png",
+}
+
+
+def attach_crests(e):
+    a = e["archive"]
+    names = set(a.get("teams") or []) | {e.get("champion_name"), e.get("runner_up_name")}
+    for g in a.get("groups") or []:
+        names |= {r["team"] for r in g["rows"]}
+    for m in a.get("matches") or []:
+        names |= {m["home"], m["away"]}
+    c = {n: CRESTS[n] for n in names if n in CRESTS}
+    if c:
+        a["crests"] = c
+
 
 def attach_matches(e):
     """Junta os jogos da edição, completa gols pró/contra da classificação e confere com a tabela publicada."""
@@ -295,6 +324,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "json":
         for e in EDITIONS:
             attach_matches(e)
+            attach_crests(e)
         eds = [dict(e, id=f"ed-{e['number']}", is_current=False) for e in EDITIONS]
         print(json.dumps({"editions": eds, "selecao": SELECAO, "alias": ALIAS}, ensure_ascii=False, separators=(",", ":")))
         sys.exit()

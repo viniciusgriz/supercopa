@@ -156,7 +156,7 @@ function EditionCard({ e, acervo }) {
           {rows.map(([l, v]) => (
             <div key={l} className="flex justify-between gap-3 py-2 text-sm">
               <span className="text-[11px] uppercase tracking-widest text-prata/50 pt-0.5">{l}</span>
-              <span className={`text-right font-semibold ${v ? 'text-white' : 'text-prata/40 font-normal'}`}>{v || 'Em confirmação'}</span>
+              <span className={`text-right font-semibold inline-flex items-center justify-end gap-1.5 ${v ? 'text-white' : 'text-prata/40 font-normal'}`}>{l === 'Campeão' && e.archive?.crests?.[e.champion_name] && <TeamTag name={e.champion_name} src={e.archive.crests[e.champion_name]} size={18} />}{v || 'Em confirmação'}</span>
             </div>
           ))}
         </div>
@@ -322,14 +322,17 @@ function ListBlock({ title, rows, unit, acervo }) {
 }
 
 const wd = (d) => (d ? ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(`${d}T12:00:00`).getDay()] + ` ${d.slice(8, 10)}/${d.slice(5, 7)}` : '')
+const SHORT = { 'Borussia Dortmund': 'Dortmund', 'Atlético de Madrid': 'Atlético', 'Carlos Barbosa': 'C. Barbosa', 'Estados Unidos': 'EUA' }
+const short = (t) => SHORT[t] || t
 const ABBR = { 'Real Madrid': 'RMA', 'Borussia Dortmund': 'BVB', 'Atlético de Madrid': 'ATM', 'Inter Miami': 'MIA', 'Estados Unidos': 'EUA', 'Santa Cruz': 'STA', 'Carlos Barbosa': 'CBA', 'Praia Clube': 'PRA', Atlântico: 'ATL' }
 const abbr = (t) => ABBR[t] || t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3).toUpperCase()
 
-function TeamTag({ name }) {
-  return <span className="w-8 h-8 rounded-full bg-white/8 border border-white/15 grid place-items-center text-[10px] font-bold text-prata shrink-0">{abbr(name)}</span>
+function TeamTag({ name, src, size = 32 }) {
+  if (src) return <img src={src} alt="" width={size} height={size} className="object-contain shrink-0" style={{ width: size, height: size }} loading="lazy" />
+  return <span className="rounded-full bg-white/8 border border-white/15 grid place-items-center text-[10px] font-bold text-prata shrink-0" style={{ width: size, height: size }}>{abbr(name)}</span>
 }
 
-function ArchiveMatch({ m, acervo }) {
+function ArchiveMatch({ m, acervo, crests = {} }) {
   const [open, setOpen] = useState(false)
   const has = m.events?.length > 0
   const winner = m.winner || (m.pens ? (m.pens[0] > m.pens[1] ? m.home : m.away) : m.hs > m.as ? m.home : m.as > m.hs ? m.away : null)
@@ -347,11 +350,11 @@ function ArchiveMatch({ m, acervo }) {
       <button type="button" onClick={() => has && setOpen(!open)} className={`w-full text-left px-4 py-3 ${has ? 'active:bg-white/5' : 'cursor-default'}`}>
         <p className="text-[10px] uppercase tracking-widest text-prata/50 mb-1.5 text-center">{[wd(m.date), m.time, m.group && `Grupo ${m.group}`, m.label].filter(Boolean).join(' · ')}</p>
         <div className="flex items-center gap-2">
-          <span className={`flex-1 min-w-0 text-right text-[14px] truncate ${winner === m.home ? 'text-white font-semibold' : 'text-prata/80'}`}>{m.home}</span>
-          <TeamTag name={m.home} />
+          <span className={`flex-1 min-w-0 text-right text-[14px] truncate ${winner === m.home ? 'text-white font-semibold' : 'text-prata/80'}`}>{short(m.home)}</span>
+          <TeamTag name={m.home} src={crests[m.home]} />
           <span className="font-display font-black text-xl text-white w-14 text-center tabular-nums">{m.hs == null ? '–' : `${m.hs}×${m.as}`}</span>
-          <TeamTag name={m.away} />
-          <span className={`flex-1 min-w-0 text-[14px] truncate ${winner === m.away ? 'text-white font-semibold' : 'text-prata/80'}`}>{m.away}</span>
+          <TeamTag name={m.away} src={crests[m.away]} />
+          <span className={`flex-1 min-w-0 text-[14px] truncate ${winner === m.away ? 'text-white font-semibold' : 'text-prata/80'}`}>{short(m.away)}</span>
         </div>
         {sub.length > 0 && <p className="text-[11px] text-center text-prata/55 mt-1">{sub.join(' · ')}</p>}
         {has && <p className="text-[11px] text-center text-violeta mt-1">{open ? 'Esconder lances' : 'Ver lances'}</p>}
@@ -370,7 +373,8 @@ function ArchiveMatches({ a, acervo }) {
   const stages = [...new Set(a.matches.map((m) => m.stage))]
   const first = stages.filter((s) => !KO.includes(s))
   const ko = stages.filter((s) => KO.includes(s))
-  const [sel, setSel] = useState(first[0])
+  const [selRaw, setSel] = useState(first[0])
+  const sel = first.includes(selRaw) ? selRaw : first[0]
   const groups = [...new Set(a.matches.filter((m) => m.stage === sel && m.group).map((m) => m.group))]
   const [grp, setGrp] = useState('')
   const list = a.matches.filter((m) => m.stage === sel && (!grp || m.group === grp))
@@ -383,7 +387,7 @@ function ArchiveMatches({ a, acervo }) {
           {ko.map((st) => (
             <div key={st}>
               <p className="px-4 pt-2 text-[11px] uppercase tracking-[0.2em] text-violeta font-bold">{st}</p>
-              {a.matches.filter((m) => m.stage === st).map((m, i) => <ArchiveMatch key={i} m={m} acervo={acervo} />)}
+              {a.matches.filter((m) => m.stage === st).map((m, i) => <ArchiveMatch key={i} m={m} acervo={acervo} crests={a.crests} />)}
             </div>
           ))}
         </section>
@@ -401,7 +405,7 @@ function ArchiveMatches({ a, acervo }) {
               {['', ...groups].map((g) => <button key={g || 'todos'} onClick={() => setGrp(g)} className={`px-3 py-1 rounded-full text-[12px] border ${grp === g ? 'bg-violeta/30 text-white border-violeta' : 'border-line text-prata/70'}`}>{g ? `Grupo ${g}` : 'Todos'}</button>)}
             </div>
           )}
-          {list.map((m, i) => <ArchiveMatch key={`${sel}-${i}`} m={m} acervo={acervo} />)}
+          {list.map((m, i) => <ArchiveMatch key={`${sel}-${i}`} m={m} acervo={acervo} crests={a.crests} />)}
         </section>
       )}
       <p className="text-xs text-prata/50 -mt-1">Jogos do Copa Fácil{withEvents ? `; ${withEvents} com lances registrados (toque para ver)` : ''}.</p>
@@ -422,7 +426,7 @@ function ArchiveEdition({ e }) {
         <div className="absolute bottom-0 inset-x-0 p-5">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-violeta">{e.number}ª edição · {a.period}</p>
           <h1 className="font-display font-black italic uppercase text-white text-[clamp(1.4rem,7.2vw,3rem)] leading-[0.95] mt-1">{edTitle(e)}</h1>
-          <p className="text-sm mt-1 flex items-center gap-1.5 text-ouro2"><Trophy size={14} />{e.champion_name || 'Campeão em confirmação'}{e.runner_up_name && <span className="text-prata/70"> · Vice {e.runner_up_name}</span>}</p>
+          <p className="text-sm mt-1 flex items-center gap-1.5 text-ouro2">{a.crests?.[e.champion_name] ? <TeamTag name={e.champion_name} src={a.crests[e.champion_name]} size={20} /> : <Trophy size={14} />}{e.champion_name || 'Campeão em confirmação'}{e.runner_up_name && <span className="text-prata/70"> · Vice {e.runner_up_name}</span>}</p>
         </div>
       </section>
 
@@ -470,7 +474,7 @@ function ArchiveEdition({ e }) {
                 {g.rows.map((r, i) => (
                   <tr key={r.team} className="border-t border-line/50">
                     <td className="pl-4 py-2.5 text-prata/60">{i + 1}</td>
-                    <td className="text-white font-semibold whitespace-nowrap pr-2">{r.team}</td>
+                    <td className="text-white font-semibold whitespace-nowrap pr-2"><span className="inline-flex items-center gap-2">{a.crests?.[r.team] && <TeamTag name={r.team} src={a.crests[r.team]} size={20} />}{short(r.team)}</span></td>
                     {g.cols.map((c) => <td key={c} className={`text-center px-1.5 ${c === 'P' ? 'text-white font-bold' : 'text-prata/80'}`}>{c === 'SG' && r[c] > 0 ? `+${r[c]}` : r[c]}</td>)}
                   </tr>
                 ))}
@@ -480,7 +484,7 @@ function ArchiveEdition({ e }) {
         </section>
       ))}
 
-      {a.matches?.length > 0 && <ArchiveMatches a={a} acervo={acervo} />}
+      {a.matches?.length > 0 && <ArchiveMatches key={e.id} a={a} acervo={acervo} />}
 
       <ListBlock title="Artilharia" rows={a.scorers?.length > 1 ? a.scorers : null} unit={(v) => (v === 1 ? 'gol' : 'gols')} acervo={acervo} />
       {a.partial_note && <p className="text-xs text-prata/55 -mt-2">{a.partial_note}</p>}
@@ -578,7 +582,7 @@ export function Trajetoria({ rec }) {
           <Link key={h.e.id} to={h.e.is_current ? '/' : `/historico/${h.e.id}`} className="flex items-center gap-3 px-4 py-3 border-b border-line/50 last:border-0 hover:bg-white/[0.03]">
             {h.e.cover_url ? <img src={h.e.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" /> : <img src="./logo.png" alt="" className="w-12 h-12 shrink-0" />}
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] uppercase tracking-widest text-prata/55">{periodOf(h.e)}{h.team ? ` · ${h.team}` : ''}</p>
+              <p className="text-[11px] uppercase tracking-widest text-prata/55 flex items-center gap-1.5 min-w-0"><span className="truncate">{periodOf(h.e)}{h.team ? ` · ${h.team}` : ''}</span>{h.team && h.e.archive?.crests?.[h.team] && <TeamTag name={h.team} src={h.e.archive.crests[h.team]} size={16} />}</p>
               <p className="text-white font-semibold truncate">{edTitle(h.e)}</p>
               <p className="text-xs text-prata/70">{[h.G && `${h.G} ${h.G === 1 ? 'gol' : 'gols'}${h.partial ? ' (parcial do 1º dia)' : ''}`, h.A && `${h.A} assist.`, ...h.awards, h.champion && 'Campeão'].filter(Boolean).join(' · ') || 'Participação registrada'}</p>
               {h.log?.length > 0 && <p className="text-[11px] text-prata/55 mt-0.5">{h.log.map(logText).join(' · ')}</p>}
