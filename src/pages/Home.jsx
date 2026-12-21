@@ -4,6 +4,7 @@ import { BarChart3, CalendarDays, Clock3, Crown, MapPin, Newspaper, Radio, Star,
 import { useData, useEdition } from '../lib/store'
 import { bracket, isDone, isLive, KNOCKOUT, matchOrder, ranking } from '../lib/compute'
 import { fmtDate, fmtTime } from '../lib/format'
+import { Grow } from '../components/motion'
 import { Avatar, Countdown, Crest, Empty, GroupsCard, MatchLine, matchMeta, Panel, StandingsTable, teamLabel, UnderTabs, ZoneLegend } from '../components/ui'
 import Pitch from '../components/Pitch'
 import { SponsorWall } from './parts'
@@ -44,7 +45,8 @@ export default function Home() {
     <div className="space-y-4">
       {/* capa */}
       <section className="relative overflow-hidden rounded-3xl border border-white/10 min-h-[300px] sm:min-h-[340px] bg-[#0b0a3a]">
-        <img src="./arte/trofeu.jpg" alt="" className="absolute right-[-42%] sm:right-[-4%] top-0 h-full w-auto max-w-none object-cover [mask-image:linear-gradient(to_left,black_55%,transparent_95%)]" />
+        <img src="./arte/trofeu.jpg" alt="" className="drift absolute right-[-42%] sm:right-[-4%] top-0 h-full w-auto max-w-none object-cover [mask-image:linear-gradient(to_left,black_55%,transparent_95%)]" />
+        <div className="sweep" aria-hidden />
         <div className="absolute inset-0 bg-gradient-to-r from-[#070b2b] via-[#070b2b]/70 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070b2b] to-transparent" />
         <div className="relative p-5 sm:p-8 flex flex-col gap-3 h-full">
@@ -58,7 +60,7 @@ export default function Home() {
             {!started && edition.starts_at ? <Countdown target={edition.starts_at} /> : (
               <div className="max-w-xs">
                 <div className="flex justify-between text-xs text-prata/70 mb-1"><span>{live.length ? 'Rolando agora' : 'Progresso'}</span><span>{done.length}/{matches.length} jogos</span></div>
-                <div className="h-2 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-eletrico to-violeta" style={{ width: `${progress}%` }} /></div>
+                <div className="h-2 rounded-full bg-black/40 overflow-hidden"><Grow pct={progress} className="bg-gradient-to-r from-eletrico to-violeta shadow-[0_0_14px_rgba(120,103,232,.8)]" /></div>
               </div>
             )}
           </div>
@@ -66,7 +68,7 @@ export default function Home() {
       </section>
 
       {live.length > 0 && (
-        <Panel icon={Radio} title="Ao vivo agora" className="border-red-500/40" bodyClass="divide-y divide-line/60">
+        <Panel icon={Radio} title="Ao vivo agora" className="live-card" bodyClass="divide-y divide-line/60">
           {live.map(line)}
         </Panel>
       )}
@@ -75,7 +77,7 @@ export default function Home() {
         <Panel icon={CalendarDays} title={done.length && !sorted.some((m) => m.status === 'agendado') ? 'Partidas' : 'Próximas partidas'} to="/partidas">
           <UnderTabs className="px-2" value={current} onChange={setTab}
             tabs={[...rounds.map((r) => ({ value: `r${r}`, label: `${r}ª rodada` })), ...(sorted.some((m) => KNOCKOUT.includes(m.phase)) ? [{ value: 'mm', label: 'Mata-mata' }] : [])]} />
-          <div className="divide-y divide-line/50">{tabMatches.length ? tabMatches.map(line) : <Empty>Sem jogos nesta rodada.</Empty>}</div>
+          <div key={current} className="divide-y divide-line/50 stagger">{tabMatches.length ? tabMatches.map((m, i) => <div key={m.id} style={{ '--i': i }}>{line(m)}</div>) : <Empty>Sem jogos nesta rodada.</Empty>}</div>
           {edition.starts_at && !started && <p className="flex items-center justify-center gap-1.5 text-xs text-prata/60 border-t border-line/60 py-3"><Clock3 size={13} />Abertura prevista para {fmtDate(edition.starts_at, { day: '2-digit', month: '2-digit' })} às {fmtTime(edition.starts_at)}</p>}
         </Panel>
 

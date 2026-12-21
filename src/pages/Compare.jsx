@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useEdition } from '../lib/store'
 import { Avatar, Card, Crest, PageTitle } from '../components/ui'
+import { Grow, Select } from '../components/motion'
 
 const ROWS = [['J', 'Jogos'], ['G', 'Gols'], ['A', 'Assistências'], ['GA', 'Gols + assistências'], ['media', 'Gols por jogo'], ['motm', 'Craque da partida'], ['ama', 'Amarelos'], ['ver', 'Vermelhos']]
 
@@ -17,7 +18,7 @@ export default function Compare() {
     return (
       <div className="flex flex-col items-center gap-2 text-center min-w-0">
         <div className="relative"><Avatar player={p} size={76} ring={team?.color_primary} />{team && <Crest team={team} size={28} className="absolute -bottom-1 -right-1 drop-shadow" />}</div>
-        <select value={pid} onChange={(e) => set(e.target.value)} className="text-sm">{opts.map((o) => <option key={o.p.id} value={o.p.id}>{o.p.name} · {ed.teamById.get(o.r.team_id)?.short_name}</option>)}</select>
+        <div className="w-full"><Select label="Escolher jogador" className="text-sm" value={pid} onChange={set} options={opts.map((o) => ({ value: o.p.id, label: o.p.name, icon: <Crest team={ed.teamById.get(o.r.team_id)} size={20} /> }))} /></div>
         <span className="text-xs text-prata/70 flex items-center gap-1"><Crest team={team} size={14} />{team?.name}</span>
       </div>
     )
@@ -35,8 +36,8 @@ export default function Compare() {
               <div key={k}>
                 <div className="flex justify-between text-sm mb-1"><span className={`tabular-nums font-semibold ${va > vb ? 'text-white' : 'text-prata/70'}`}>{f(va)}</span><span className="text-xs text-prata/60">{l}</span><span className={`tabular-nums font-semibold ${vb > va ? 'text-white' : 'text-prata/70'}`}>{f(vb)}</span></div>
                 <div className="grid grid-cols-2 gap-1">
-                  <div className="h-2.5 bg-midnight rounded-l-full overflow-hidden flex justify-end"><div className="h-full bg-eletrico" style={{ width: `${(va / max) * 100}%` }} /></div>
-                  <div className="h-2.5 bg-midnight rounded-r-full overflow-hidden"><div className="h-full bg-violeta" style={{ width: `${(vb / max) * 100}%` }} /></div>
+                  <div className="h-2.5 bg-midnight rounded-l-full overflow-hidden flex justify-end"><Grow key={`a${a}`} pct={(va / max) * 100} className="bg-gradient-to-l from-eletrico to-eletrico/60" /></div>
+                  <div className="h-2.5 bg-midnight rounded-r-full overflow-hidden"><Grow key={`b${b}`} pct={(vb / max) * 100} className="bg-gradient-to-r from-violeta to-violeta/60" /></div>
                 </div>
               </div>
             )

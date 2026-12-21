@@ -23,12 +23,12 @@ export default function Stats() {
         selections.length ? <div className="space-y-6">{selections.map((s) => <div key={s.id}><h2 className="font-display font-black italic uppercase text-white mb-3">{s.title}</h2><SelectionPitch selection={s} /></div>)}</div>
           : <Empty>A seleção da rodada é escolhida pela organização e aparece aqui depois de publicada.</Empty>
       ) : (
-        <Card>
+        <Card key={tab} className="stagger">
           <div className="flex text-xs text-prata/60 px-4 py-2 border-b border-line"><span className="w-8">#</span><span className="flex-1">Jogador</span><span>{def?.short}</span></div>
-          {list.length === 0 ? <Empty>{tab === 'cs' ? 'Aparece quando o goleiro estiver marcado na escalação de um jogo sem gols sofridos.' : 'Ainda sem registros nesta categoria.'}</Empty> : list.map((s) => {
+          {list.length === 0 ? <Empty>{tab === 'cs' ? 'Aparece quando o goleiro estiver marcado na escalação de um jogo sem gols sofridos.' : 'Ainda sem registros nesta categoria.'}</Empty> : list.map((s, i) => {
             const team = ed.teamById.get(s.roster?.team_id)
             return (
-              <Link key={s.pid} to={`/jogador/${s.pid}`} className="flex items-center gap-3 px-4 py-2.5 border-b border-line/60 last:border-0 hover:bg-white/5">
+              <Link key={s.pid} to={`/jogador/${s.pid}`} style={{ '--i': Math.min(i + 1, 14) }} className="press flex items-center gap-3 px-4 py-2.5 border-b border-line/60 last:border-0 hover:bg-white/5">
                 <span className={`w-5 text-sm ${s.pos <= 3 ? 'text-amber-300 font-bold' : 'text-prata/60'}`}>{s.pos}</span>
                 <Avatar player={s.player} size={38} />
                 <div className="flex-1 min-w-0">

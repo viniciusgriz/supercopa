@@ -7,6 +7,7 @@ import { fmtDate, initials } from '../lib/format'
 import { buildAcervo, edTitle, norm, rankBy } from '../lib/acervo'
 import { Avatar, Card, Crest, Empty, MatchRow, SectionTitle, StandingsTable, Tabs, UnderTabs } from '../components/ui'
 import { AwardList } from './Awards'
+import { CountUp } from '../components/motion'
 
 const KO = ['Quartas de final', 'Semifinal', 'Final']
 const logText = (l) => {
@@ -108,7 +109,7 @@ export function History() {
       <div className="grid grid-cols-3 gap-px rounded-2xl overflow-hidden bg-line/60 border border-line">
         {[[past.length, 'edições disputadas'], [champs.size, 'campeões diferentes'], [acervo.list.filter((r) => r.edCount).length, 'jogadores no acervo']].map(([v, l]) => (
           <div key={l} className="bg-card px-3 py-3">
-            <div className="font-display font-black text-2xl text-white">{v}</div>
+            <div className="font-display font-black text-2xl text-white"><CountUp value={v} /></div>
             <div className="text-[11px] text-prata/60 leading-tight">{l}</div>
           </div>
         ))}
@@ -144,7 +145,7 @@ function EditionCard({ e, acervo }) {
   const art = award(e, 'Artilheiro')
   const rows = [['Campeão', champOf(e, data.teams)], ['Artilheiro', art && [art.name, art.detail].filter(Boolean).join(' · '), art?.name], ['Melhor jogador', award(e, 'Melhor jogador')?.name, award(e, 'Melhor jogador')?.name]]
   return (
-    <Link to={`/historico/${e.id}`} className="block panel overflow-hidden hover:border-violeta/50 transition">
+    <Link to={`/historico/${e.id}`} className="press block panel overflow-hidden hover:border-violeta/50">
       <div className="relative aspect-[16/10]">
         {e.cover_url ? <img src={e.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" /> : <div className="absolute inset-0 bg-white/5" />}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
@@ -268,7 +269,7 @@ function HallSelection({ sel, acervo }) {
           const r = acervo.byKey.get(norm(acervo.canon(p.name)))
           const to = r?.player ? `/jogador/${r.player.id}` : r ? `/acervo/${r.slug}` : '#'
           return (
-            <Link to={to} key={p.name} className="panel overflow-hidden">
+            <Link to={to} key={p.name} className="press panel overflow-hidden">
               <div className="relative aspect-[4/5]">
                 <img src={p.photo} alt={p.name} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
@@ -566,7 +567,7 @@ export function Trajetoria({ rec }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2">
-        {tiles.map(([l, v]) => <div key={l} className="panel px-3 py-3 text-center"><div className="font-display font-black text-2xl text-white">{v}</div><div className="text-[11px] text-prata/60">{l}</div></div>)}
+        {tiles.map(([l, v]) => <div key={l} className="panel px-3 py-3 text-center"><div className="font-display font-black text-2xl text-white"><CountUp value={v} /></div><div className="text-[11px] text-prata/60">{l}</div></div>)}
       </div>
       <Card className="overflow-hidden">
         {rec.history.map((h) => h.rest ? (

@@ -6,6 +6,7 @@ import { bracket, eventMinute, isDone, isLive, PHASE_LABEL, ROLE_LABEL, scoreOf 
 import { fmtDateTime, youtubeId } from '../lib/format'
 import { Avatar, Card, Crest, Empty, LiveClock, MatchRow, Tabs, TeamName } from '../components/ui'
 import Pitch from '../components/Pitch'
+import { Bump } from '../components/motion'
 
 const ICON = { gol: '⚽', gol_contra: '⚽', amarelo: '🟨', vermelho: '🟥' }
 
@@ -40,7 +41,7 @@ export default function MatchPage() {
           </Link>
           <div className="text-center px-2">
             {started ? (
-              <div className={`font-display font-black text-5xl tabular-nums ${isLive(m) ? 'text-white' : 'text-white'}`}>{gh}<span className="text-prata/40 mx-2">:</span>{ga}</div>
+              <div className={`font-display font-black text-5xl tabular-nums ${isLive(m) ? 'text-white' : 'text-white'}`}><Bump value={gh} /><span className="text-prata/40 mx-2">:</span><Bump value={ga} /></div>
             ) : <div className="font-display font-black text-3xl text-prata/50">VS</div>}
             {m.pen_home != null && m.pen_away != null && <div className="text-xs text-prata/80 mt-1">Pênaltis {m.pen_home} × {m.pen_away}</div>}
             <div className="mt-2 text-sm">

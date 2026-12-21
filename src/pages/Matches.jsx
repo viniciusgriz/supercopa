@@ -4,7 +4,8 @@ import { CalendarDays, Trophy } from 'lucide-react'
 import { useEdition } from '../lib/store'
 import { bracket, isDone, isLive, KNOCKOUT, matchOrder, PHASE_LABEL } from '../lib/compute'
 import { dayKey, dayLabel } from '../lib/format'
-import { Card, Empty, MatchLine, matchMeta, PageTitle, Panel, UnderTabs } from '../components/ui'
+import { Card, Crest, Empty, MatchLine, matchMeta, PageTitle, Panel, UnderTabs } from '../components/ui'
+import { Select } from '../components/motion'
 
 export default function Matches() {
   const [params] = useSearchParams()
@@ -46,15 +47,17 @@ export default function Matches() {
       <Card>
         <UnderTabs className="px-2" value={status} onChange={setStatus} tabs={[{ value: 'todas', label: 'Todas' }, { value: 'ao_vivo', label: 'Ao vivo' }, { value: 'proximas', label: 'Próximas' }, { value: 'encerradas', label: 'Encerradas' }]} />
         <div className="p-3 space-y-2">
-          <select value={phase} onChange={(e) => setPhase(e.target.value)}><option value="">Todas as fases</option>{phases.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Todas as equipes</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-          <select value={day} onChange={(e) => setDay(e.target.value)}><option value="">Todas as datas</option>{days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</select>
+          <Select label="Fase" value={phase} onChange={setPhase} options={[{ value: '', label: 'Todas as fases' }, ...phases.map(([k, l]) => ({ value: k, label: l }))]} />
+          <Select label="Equipe" value={team} onChange={setTeam} options={[{ value: '', label: 'Todas as equipes' }, ...teams.map((t) => ({ value: t.id, label: t.name, icon: <Crest team={t} size={22} /> }))]} />
+          <Select label="Data" value={day} onChange={setDay} options={[{ value: '', label: 'Todas as datas' }, ...days.map((d) => ({ value: d, label: dayLabel(d) }))]} />
           <p className="text-[13px] text-prata/60 pt-1 px-1">{cross ? 'Quatro jogos por time na fase de classificação, sempre contra o grupo oposto.' : 'Fase de classificação dentro do próprio grupo.'} Horários de Maceió.</p>
         </div>
       </Card>
       {list.length === 0 && <Card className="py-2"><Empty>Sem partidas para esses filtros. <button className="text-violeta block mx-auto mt-1" onClick={() => { setTeam(''); setPhase(''); setDay(''); setStatus('todas') }}>Ver todas</button></Empty></Card>}
-      {[...by.entries()].map(([label, ms]) => (
-        <Panel key={label} icon={KNOCKOUT.includes(ms[0].phase) ? Trophy : CalendarDays} title={label} bodyClass="divide-y divide-line/50">
+      <div key={`${status}|${phase}|${team}|${day}`} className="stagger space-y-4">
+      {[...by.entries()].map(([label, ms], i) => (
+        <div key={label} style={{ '--i': Math.min(i, 8) }}>
+        <Panel icon={KNOCKOUT.includes(ms[0].phase) ? Trophy : CalendarDays} title={label} bodyClass="divide-y divide-line/50">
           {ms.map((m) => {
             const b = resolved(m)
             return <MatchLine key={m.id} match={m} teamById={teamById} events={events} meta={matchMeta(m).replace(/^[^·]+· /, '')}
@@ -62,7 +65,9 @@ export default function Matches() {
               provisional={{ home: !m.home_team_id && b?.home.provisional, away: !m.away_team_id && b?.away.provisional }} />
           })}
         </Panel>
+        </div>
       ))}
+      </div>
       {matches.some((m) => !m.scheduled_at) && <p className="text-xs text-prata/50">* vaga provisória, pela classificação atual. <Link to="/mata-mata" className="text-violeta">Ver chaveamento</Link></p>}
     </div>
   )

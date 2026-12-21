@@ -4,6 +4,7 @@ import { ChevronRight, Shield } from 'lucide-react'
 import { contrastText, fmtDate, fmtTime, initials } from '../lib/format'
 import { clockText, elapsedSeconds, isDone, isLive, PHASE_LABEL, PHASE_SHORT, scoreOf, zoneOf } from '../lib/compute'
 import { useServerNow } from '../lib/store'
+import { Bump, CountUp, useFlip, useSlider } from './motion'
 
 export function Crest({ team, size = 32, className = '' }) {
   if (!team) return <Shield className={`text-prata/35 shrink-0 ${className}`} style={{ width: size, height: size }} strokeWidth={1.4} />
@@ -50,14 +51,16 @@ export function Panel({ icon: Icon, title, to, action = 'Ver todas', children, c
 }
 
 export function UnderTabs({ tabs, value, onChange, className = '' }) {
+  const [wrap, box] = useSlider(value, [tabs.length])
   return (
-    <div className={`flex overflow-x-auto no-scrollbar border-b border-line/70 ${className}`}>
+    <div ref={wrap} role="tablist" className={`relative flex overflow-x-auto no-scrollbar border-b border-line/70 ${className}`}>
       {tabs.map((t) => (
-        <button key={t.value} onClick={() => onChange(t.value)}
-          className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition ${value === t.value ? 'border-violeta text-white font-semibold' : 'border-transparent text-prata/60'}`}>
+        <button key={t.value} role="tab" aria-selected={value === t.value} data-active={value === t.value} onClick={() => onChange(t.value)}
+          className={`px-4 py-2.5 text-sm whitespace-nowrap transition-colors duration-300 ${value === t.value ? 'text-white font-semibold' : 'text-prata/60 hover:text-prata'}`}>
           {t.label}
         </button>
       ))}
+      {box && <span aria-hidden className="absolute bottom-0 h-[3px] rounded-full bg-gradient-to-r from-eletrico to-violeta shadow-[0_0_12px_rgba(120,103,232,.8)] transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]" style={{ left: box.left + 12, width: Math.max(16, box.width - 24) }} />}
     </div>
   )
 }
@@ -77,7 +80,7 @@ export function MatchLine({ match, teamById, events, homeId, awayId, provisional
     </div>
   )
   return (
-    <Link to={`/partida/${match.id}`} className="block px-3 py-3 hover:bg-white/[0.03] transition">
+    <Link to={`/partida/${match.id}`} className="press block px-3 py-3 hover:bg-white/[0.03]">
       <div className="text-[11px] text-center text-prata/55 mb-1.5 flex items-center justify-center gap-1.5">
         {live ? <LiveClock match={match} /> : meta}
       </div>
@@ -85,7 +88,7 @@ export function MatchLine({ match, teamById, events, homeId, awayId, provisional
         {side(h, match.home_label, provisional.home, false)}
         <div className="w-16 shrink-0 text-center">
           {live || done ? (
-            <span className={`font-display font-black text-xl tabular-nums ${live ? 'text-red-400' : 'text-white'}`}>{gh}<span className="text-prata/40 mx-1">:</span>{ga}</span>
+            <span className={`font-display font-black text-xl tabular-nums ${live ? 'text-red-400' : 'text-white'}`}><Bump value={gh} /><span className="text-prata/40 mx-1">:</span><Bump value={ga} /></span>
           ) : <span className="chip-vs">VS</span>}
           {hasPens && <div className="text-[10px] text-prata/60">pên. {match.pen_home}–{match.pen_away}</div>}
         </div>
@@ -108,7 +111,7 @@ export function GroupsCard({ teams, groups }) {
         <Panel key={g} icon={Shield} title={`Grupo ${g}`}>
           <div className="grid grid-cols-4 gap-1 px-2 pb-4">
             {teams.filter((t) => t.group_label === g).map((t) => (
-              <Link key={t.id} to={`/equipe/${t.id}`} className="flex flex-col items-center gap-2 py-1 rounded-xl hover:bg-white/5">
+              <Link key={t.id} to={`/equipe/${t.id}`} className="press flex flex-col items-center gap-2 py-1 rounded-xl hover:bg-white/5">
                 <Crest team={t} size={46} />
                 <span className="text-[12px] text-prata/90 text-center leading-tight">{teamLabel(t)}</span>
               </Link>
@@ -143,11 +146,13 @@ export function LiveDot({ className = '' }) {
 }
 
 export function Tabs({ tabs, value, onChange, className = '' }) {
+  const [wrap, box] = useSlider(value, [tabs.length])
   return (
-    <div className={`flex gap-2 overflow-x-auto no-scrollbar pb-1 ${className}`}>
+    <div ref={wrap} role="tablist" className={`relative flex gap-2 overflow-x-auto no-scrollbar pb-1 ${className}`}>
+      {box && <span aria-hidden className="absolute rounded-full bg-white shadow-[0_6px_24px_-6px_rgba(197,206,221,.55)] transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]" style={{ left: box.left, width: box.width, top: box.top, height: box.height }} />}
       {tabs.map((t) => (
-        <button key={t.value} onClick={() => onChange(t.value)}
-          className={`px-4 py-2 rounded-full text-sm whitespace-nowrap border transition ${value === t.value ? 'bg-white text-midnight border-white font-semibold' : 'bg-ink border-line text-prata/80'}`}>
+        <button key={t.value} role="tab" aria-selected={value === t.value} data-active={value === t.value} onClick={() => onChange(t.value)}
+          className={`relative z-[1] px-4 py-2 rounded-full text-sm whitespace-nowrap border transition-colors duration-300 ${value === t.value ? 'border-transparent text-midnight font-semibold' : 'bg-ink border-line text-prata/80'}`}>
           {t.label}
         </button>
       ))}
@@ -161,8 +166,11 @@ export function Empty({ children }) {
 
 export function Loading() {
   return (
-    <div className="min-h-[60vh] grid place-items-center">
-      <img src="./logo.png" alt="" className="w-24 h-24 animate-pulse" />
+    <div className="space-y-4 anim-fade" aria-busy="true" aria-label="Carregando">
+      <div className="skeleton h-[300px] rounded-3xl" />
+      <div className="skeleton h-28" />
+      <div className="grid grid-cols-2 gap-3"><div className="skeleton h-24" /><div className="skeleton h-24" /></div>
+      <div className="skeleton h-40" />
     </div>
   )
 }
@@ -198,7 +206,7 @@ export function MatchRow({ match, teamById, events, homeId, awayId, provisional 
   const hw = isDone(match) && (gh > ga || (gh === ga && hasPens && match.pen_home > match.pen_away))
   const aw = isDone(match) && (ga > gh || (gh === ga && hasPens && match.pen_away > match.pen_home))
   return (
-    <Link to={`/partida/${match.id}`} className="flex items-stretch gap-3 px-3 py-3 hover:bg-white/5 rounded-xl transition">
+    <Link to={`/partida/${match.id}`} className="press flex items-stretch gap-3 px-3 py-3 hover:bg-white/5 rounded-xl">
       <div className="w-14 shrink-0 text-center text-xs text-prata/70 flex flex-col justify-center leading-tight">
         {isLive(match) ? <LiveClock match={match} compact /> :
           isDone(match) ? <span className="text-prata/80">Fim</span> :
@@ -234,6 +242,7 @@ export function FormBadges({ form }) {
 const ZONE = { semi: 'bg-emerald-400', quartas: 'bg-eletrico', fora: 'bg-red-500' }
 
 export function StandingsTable({ table, format, compact, highlight }) {
+  const flip = useFlip(table.map((r) => `${r.team.id}:${r.pos}`).join(','))
   return (
     <div className="overflow-x-auto no-scrollbar">
       <table className="w-full text-sm tabular-nums">
@@ -253,7 +262,7 @@ export function StandingsTable({ table, format, compact, highlight }) {
           {table.map((r) => {
             const z = zoneOf(r.pos, format)
             return (
-              <tr key={r.team.id} className={`border-t border-line/70 ${highlight === r.team.id ? 'bg-white/5' : ''}`}>
+              <tr key={r.team.id} ref={flip(r.team.id)} className={`border-t border-line/70 ${highlight === r.team.id ? 'bg-white/5' : ''}`}>
                 <td className="py-2.5 pl-3 relative">
                   <span className={`absolute left-0 top-2 bottom-2 w-1 rounded-r ${ZONE[z]}`} />
                   <span className="text-prata/80">{r.pos}</span>
@@ -269,7 +278,7 @@ export function StandingsTable({ table, format, compact, highlight }) {
                 {!compact && <><td className="text-center px-1.5">{r.V}</td><td className="text-center px-1.5">{r.E}</td><td className="text-center px-1.5">{r.D}</td><td className="text-center px-1.5 hidden sm:table-cell">{r.GP}</td><td className="text-center px-1.5 hidden sm:table-cell">{r.GC}</td></>}
                 <td className="text-center px-1.5">{r.SG > 0 ? `+${r.SG}` : r.SG}</td>
                 {!compact && <td className="text-center px-1.5 text-prata/80 hidden sm:table-cell">{r.pct}</td>}
-                <td className="text-center px-2 font-bold text-white">{r.Pts}</td>
+                <td className="text-center px-2 font-bold text-white"><Bump value={r.Pts} /></td>
                 {!compact && <td className="px-2 hidden sm:table-cell"><FormBadges form={r.form} /></td>}
               </tr>
             )
@@ -303,7 +312,7 @@ export function Countdown({ target }) {
         <div key={l} className="flex items-start gap-1.5">
           {i > 0 && <span className="font-display font-black text-2xl text-prata/40 leading-[2.1rem]">:</span>}
           <div className="text-center min-w-[2.6rem]">
-            <div className="font-display font-black text-[2rem] leading-none tabular-nums text-white">{String(v).padStart(2, '0')}</div>
+            <div className="font-display font-black text-[2rem] leading-none tabular-nums text-white flex justify-center overflow-hidden">{String(v).padStart(2, '0').split('').map((c, j) => <span key={`${j}-${c}`} className="anim-roll inline-block">{c}</span>)}</div>
             <div className="text-[11px] text-prata/60 mt-1">{l}</div>
           </div>
         </div>
@@ -315,7 +324,7 @@ export function Countdown({ target }) {
 export function StatTile({ label, value }) {
   return (
     <div className="bg-ink border border-line rounded-xl px-3 py-3 text-center">
-      <div className="font-display font-black text-2xl text-white tabular-nums">{value}</div>
+      <div className="font-display font-black text-2xl text-white tabular-nums">{typeof value === 'number' ? <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 2} /> : value}</div>
       <div className="text-[11px] uppercase tracking-wide text-prata/60 mt-0.5">{label}</div>
     </div>
   )

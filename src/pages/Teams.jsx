@@ -14,7 +14,7 @@ export function Teams() {
         {teams.map((t) => {
           const row = table.find((r) => r.team.id === t.id)
           return (
-            <Link key={t.id} to={`/equipe/${t.id}`} className="rounded-2xl p-4 border border-line text-center flex flex-col items-center gap-2"
+            <Link key={t.id} to={`/equipe/${t.id}`} className="press rounded-2xl p-4 border border-line text-center flex flex-col items-center gap-2 hover:border-white/25"
               style={{ background: `linear-gradient(160deg, ${t.color_primary}55, #0E1534 65%)` }}>
               <Crest team={t} size={64} />
               <span className="text-white font-semibold leading-tight">{t.name}</span>

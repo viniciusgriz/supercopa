@@ -6,6 +6,7 @@ import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, scoreOf } from '..
 import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel, UnderTabs } from '../components/ui'
 import { Trajetoria, useAcervo } from './History'
 import { norm as normKey } from '../lib/acervo'
+import { Select } from '../components/motion'
 
 const norm = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -31,8 +32,8 @@ export function Players() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar jogador" className="pl-10" />
         </div>
         <div className="flex gap-2">
-          <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Todas as equipes</option>{ed.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-          <select value={all ? 'todos' : 'edicao'} onChange={(e) => setAll(e.target.value === 'todos')}><option value="edicao">Edição atual</option><option value="todos">Todas as edições</option></select>
+          <div className="flex-1 min-w-0"><Select label="Equipe" value={team} onChange={setTeam} options={[{ value: '', label: 'Todas as equipes' }, ...ed.teams.map((t) => ({ value: t.id, label: t.name, icon: <Crest team={t} size={22} /> }))]} /></div>
+          <div className="flex-1 min-w-0"><Select label="Edição" value={all ? 'todos' : 'edicao'} onChange={(v) => setAll(v === 'todos')} options={[{ value: 'edicao', label: 'Edição atual' }, { value: 'todos', label: 'Todas as edições' }]} /></div>
         </div>
       </div>
       <div className="panel overflow-hidden grid sm:grid-cols-2 sm:gap-px sm:bg-line/40">
@@ -105,9 +106,7 @@ export function PlayerPage() {
       {tab === 'resumo' && (
         <section className="space-y-3">
           {editions.length > 1 && (
-            <select value={selected} onChange={(e) => setEdId(e.target.value)} className="max-w-xs">
-              {editions.map((e) => <option key={e.id} value={e.id}>{e.subtitle || `${e.name} ${e.year}`}</option>)}
-            </select>
+            <div className="max-w-xs"><Select label="Edição" value={selected} onChange={setEdId} options={editions.map((e) => ({ value: e.id, label: e.subtitle || `${e.name} ${e.year}` }))} /></div>
           )}
           <div className="grid grid-cols-3 gap-2">
             <StatTile label="Jogos" value={s?.J ?? 0} /><StatTile label="Gols" value={s?.G ?? 0} /><StatTile label="Assistências" value={s?.A ?? 0} />
