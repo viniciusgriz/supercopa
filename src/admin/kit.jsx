@@ -8,12 +8,12 @@ export function ToastProvider({ children }) {
   const [msg, setMsg] = useState(null)
   const t = useRef()
   const show = useCallback((text, kind = 'ok') => {
-    setMsg({ text, kind }); clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), 3200)
+    setMsg({ text, kind }); clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), kind === 'erro' ? 4500 : 2600)
   }, [])
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {msg && <div className={`fixed left-1/2 -translate-x-1/2 bottom-24 z-[70] px-4 py-3 rounded-xl text-sm shadow-xl max-w-[90vw] ${msg.kind === 'erro' ? 'bg-red-600 text-white' : 'bg-white text-midnight font-semibold'}`}>{msg.text}</div>}
+      {msg && <div key={msg.text + msg.kind} role="status" className={`anim-fade pointer-events-none fixed left-1/2 -translate-x-1/2 top-[calc(0.75rem+env(safe-area-inset-top))] z-[70] px-4 py-3 rounded-xl text-sm shadow-xl max-w-[90vw] ${msg.kind === 'erro' ? 'bg-red-600 text-white' : 'bg-white text-midnight font-semibold'}`}>{msg.text}</div>}
     </ToastCtx.Provider>
   )
 }
@@ -23,7 +23,7 @@ export function Sheet({ open, onClose, title, children }) {
   if (!open) return null
   return (
     <div className="fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-ink border border-line w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="bg-ink border border-line w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4 sticky top-0 bg-ink -mt-1 pt-1 pb-2 z-10">
           <h3 className="font-display font-black italic uppercase text-white">{title}</h3>
           <button onClick={onClose} className="p-1 text-prata"><X /></button>

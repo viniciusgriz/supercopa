@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { MOCK, TABLES, pkOf, sameRow, supabase } from './supabase'
-import { playerStats, standings } from './compute'
+import { liveByMatch, playerStats, standings } from './compute'
 
 const Ctx = createContext(null)
 const empty = Object.fromEntries(TABLES.map((t) => [t, []]))
@@ -131,11 +131,12 @@ export function useServerNow(active = true) {
 
 // Tudo de uma edição, já calculado.
 export function useEdition(editionId) {
-  const { data, current } = useData()
+  const { data, current, settings } = useData()
   const id = editionId || current?.id
+  const nota = settings?.nota
   return useMemo(() => {
     const edition = data.editions.find((e) => e.id === id) || null
-    if (!edition) return { edition: null, teams: [], matches: [], events: [], rosters: [], table: [], stats: [], teamById: new Map(), playerById: new Map() }
+    if (!edition) return { edition: null, teams: [], matches: [], events: [], matchPlayers: [], rosters: [], table: [], stats: [], lives: new Map(), teamById: new Map(), playerById: new Map() }
     const teams = data.teams.filter((t) => t.edition_id === id).sort((a, b) => (a.sort || 0) - (b.sort || 0))
     const matches = data.matches.filter((m) => m.edition_id === id)
     const matchIds = new Set(matches.map((m) => m.id))
@@ -143,11 +144,12 @@ export function useEdition(editionId) {
     const matchPlayers = data.match_players.filter((mp) => matchIds.has(mp.match_id))
     const rosters = data.rosters.filter((r) => r.edition_id === id)
     const table = standings({ teams, matches, events, tiebreakers: edition.tiebreakers })
-    const stats = playerStats({ editionId: id, players: data.players, rosters, matches, events, matchPlayers })
+    const lives = liveByMatch(matches, matchPlayers, events, nota)
+    const stats = playerStats({ editionId: id, players: data.players, rosters, matches, events, matchPlayers, lives })
     const teamById = new Map(teams.map((t) => [t.id, t]))
     const playerById = new Map(data.players.map((p) => [p.id, p]))
-    return { edition, teams, matches, events, matchPlayers, rosters, table, stats, teamById, playerById }
-  }, [data, id])
+    return { edition, teams, matches, events, matchPlayers, rosters, table, stats, lives, teamById, playerById }
+  }, [data, id, nota])
 }
 
 export { pkOf }

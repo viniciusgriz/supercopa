@@ -1,5 +1,6 @@
 // Toda a lógica esportiva: placar, cronômetro, classificação, chaveamento e estatísticas.
 // Tudo é calculado a partir dos registros feitos no painel. Nada é inventado.
+import { matchLive } from './live'
 
 export const PHASE_LABEL = {
   grupos: 'Fase de classificação', quartas: 'Quartas de final', semi: 'Semifinal',
@@ -192,25 +193,38 @@ export function bracketUpdates({ matches, table, events }) {
 }
 
 // ---------- estatísticas individuais ----------
-export function playerStats({ editionId, players, rosters, matches, events, matchPlayers }) {
-  const mById = new Map(matches.map((m) => [m.id, m]))
+// Escalação, trocas e notas de cada partida já começada (ou com escalação divulgada).
+export function liveByMatch(matches, matchPlayers = [], events = [], nota) {
+  const out = new Map()
+  const withLineup = new Set(matchPlayers.map((mp) => mp.match_id))
+  for (const m of matches) {
+    if (!(isDone(m) || isLive(m) || withLineup.has(m.id))) continue
+    out.set(m.id, matchLive(m, matchPlayers, events, nota))
+  }
+  return out
+}
+
+export function playerStats({ editionId, players, rosters, matches, events, matchPlayers = [], lives, nota }) {
   const stats = new Map()
   const get = (pid) => {
-    if (!stats.has(pid)) stats.set(pid, { pid, J: 0, G: 0, A: 0, GA: 0, ama: 0, ver: 0, motm: 0, cs: 0, contra: 0, matches: new Set() })
+    if (!stats.has(pid)) stats.set(pid, { pid, J: 0, G: 0, A: 0, GA: 0, ama: 0, ver: 0, motm: 0, cs: 0, contra: 0, matches: new Set(), notaSum: 0, notas: 0 })
     return stats.get(pid)
   }
   for (const r of rosters) if (r.edition_id === editionId) get(r.player_id)
-  for (const mp of matchPlayers) {
-    const m = mById.get(mp.match_id)
-    if (!m || m.edition_id !== editionId) continue
-    if (!(isDone(m) || isLive(m))) continue
-    get(mp.player_id).matches.add(m.id)
+  const L = lives || liveByMatch(matches.filter((m) => m.edition_id === editionId), matchPlayers, events, nota)
+  for (const m of matches) {
+    if (m.edition_id !== editionId || !(isDone(m) || isLive(m))) continue
+    const lv = L.get(m.id)
+    if (!lv) continue
+    // conta jogo para quem começou, entrou na troca ou teve lance; reserva que não entrou não conta
+    for (const pid of lv.played) get(pid).matches.add(m.id)
+    for (const [pid, r] of lv.ratings) { const s = get(pid); s.notaSum += r.value; s.notas++ }
   }
   for (const e of events) {
     if (e.edition_id !== editionId) continue
     if (e.type === 'gol' && e.player_id) get(e.player_id).G++
     if (e.type === 'gol_contra' && e.player_id) get(e.player_id).contra++
-    if ((e.type === 'gol' || e.type === 'gol_contra') && e.assist_player_id) get(e.assist_player_id).A++
+    if (e.type === 'gol' && e.assist_player_id) get(e.assist_player_id).A++
     if (e.type === 'amarelo' && e.player_id) get(e.player_id).ama++
     if (e.type === 'vermelho' && e.player_id) get(e.player_id).ver++
   }
@@ -218,11 +232,16 @@ export function playerStats({ editionId, players, rosters, matches, events, matc
     if (m.edition_id !== editionId) continue
     if (m.motm_player_id && isDone(m)) get(m.motm_player_id).motm++
     if (!isDone(m)) continue
+    const lv = L.get(m.id)
     const [gh, ga] = scoreOf(m, events)
     for (const [teamId, conceded] of [[m.home_team_id, ga], [m.away_team_id, gh]]) {
       if (conceded !== 0) continue
-      const gk = matchPlayers.find((mp) => mp.match_id === m.id && mp.team_id === teamId && mp.role === 'goleiro')
-      if (gk) get(gk.player_id).cs++
+      // goleiro que começou o jogo (ou, sem escalação por posição, quem foi marcado como goleiro)
+      const gk = lv ? [...lv.players.values()].filter((p) => p.team === teamId && p.gk).map((p) => p.pid)
+        : []
+      const legacy = matchPlayers.find((mp) => mp.match_id === m.id && mp.team_id === teamId && mp.role === 'goleiro')
+      const list = gk.length ? gk : legacy ? [legacy.player_id] : []
+      for (const pid of list) get(pid).cs++
     }
   }
   const pById = new Map(players.map((p) => [p.id, p]))
@@ -232,6 +251,7 @@ export function playerStats({ editionId, players, rosters, matches, events, matc
     J: s.matches.size,
     GA: s.G + s.A,
     media: s.matches.size ? s.G / s.matches.size : 0,
+    nota: s.notas ? Math.round((s.notaSum / s.notas) * 100) / 100 : 0,
     player: pById.get(s.pid),
     roster: rByPlayer.get(s.pid)
   })).filter((s) => s.player)
@@ -243,6 +263,7 @@ export const RANKINGS = [
   { key: 'GA', label: 'Participações em gols', short: 'G+A' },
   { key: 'media', label: 'Média de gols', short: 'Gols/jogo', fmt: (v) => v.toFixed(2).replace('.', ','), min: 'J' },
   { key: 'motm', label: 'Craque da partida', short: 'Prêmios' },
+  { key: 'nota', label: 'Média de notas', short: 'Nota', fmt: (v) => v.toFixed(2), min: 'J', nota: true },
   { key: 'cards', label: 'Cartões', short: 'Cartões' },
   { key: 'cs', label: 'Goleiros sem sofrer gols', short: 'Jogos' }
 ]

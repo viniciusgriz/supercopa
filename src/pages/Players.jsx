@@ -7,6 +7,8 @@ import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabe
 import { Trajetoria, useAcervo } from './History'
 import { norm as normKey } from '../lib/acervo'
 import { Select } from '../components/motion'
+import { NotaBadge } from '../components/LiveLineup'
+import { notaConfig } from '../lib/live'
 
 const norm = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -59,7 +61,8 @@ export function Players() {
 
 export function PlayerPage() {
   const { id } = useParams()
-  const { data, current } = useData()
+  const { data, current, settings } = useData()
+  const showNota = notaConfig(settings).publica !== false
   const p = data.players.find((x) => x.id === id)
   const myRosters = data.rosters.filter((r) => r.player_id === id)
   const editions = data.editions.filter((e) => myRosters.some((r) => r.edition_id === e.id)).sort((a, b) => b.year - a.year)
@@ -86,7 +89,7 @@ export function PlayerPage() {
   const rec = acervo.byKey.get(normKey(acervo.canon(p.name)))
   const titles = perEdition.filter((x) => x.champion)
   const awards = data.awards.filter((a) => a.winner_player_id === id)
-  const played = ed.matches.filter((m) => (isDone(m) || isLive(m)) && ed.matchPlayers.some((mp) => mp.match_id === m.id && mp.player_id === id)).sort(matchOrder)
+  const played = ed.matches.filter((m) => (isDone(m) || isLive(m)) && ed.lives?.get(m.id)?.played.has(id)).sort(matchOrder)
 
   return (
     <div className="space-y-5">
@@ -112,6 +115,7 @@ export function PlayerPage() {
             <StatTile label="Jogos" value={s?.J ?? 0} /><StatTile label="Gols" value={s?.G ?? 0} /><StatTile label="Assistências" value={s?.A ?? 0} />
             <StatTile label="Gols + assist." value={s?.GA ?? 0} /><StatTile label="Gols por jogo" value={(s?.media ?? 0).toFixed(2).replace('.', ',')} /><StatTile label="Craque da partida" value={s?.motm ?? 0} />
             <StatTile label="Amarelos" value={s?.ama ?? 0} /><StatTile label="Vermelhos" value={s?.ver ?? 0} />
+            {showNota && s?.notas > 0 && <StatTile label={`Nota média · ${s.notas} ${s.notas === 1 ? 'jogo' : 'jogos'}`} value={s.nota.toFixed(2)} />}
             {roster?.is_gk ? <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} /> : <StatTile label="Títulos" value={titles.length + (rec?.T || 0)} />}
           </div>
           {awards.length > 0 && <div className="flex flex-wrap gap-2">{awards.map((a) => <span key={a.id} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-sm">🏅 {a.name} {data.editions.find((e) => e.id === a.edition_id)?.year}</span>)}</div>}
@@ -127,13 +131,15 @@ export function PlayerPage() {
             const h = ed.teamById.get(m.home_team_id), a = ed.teamById.get(m.away_team_id)
             const [gh, ga] = scoreOf(m, ed.events)
             const g = ed.events.filter((e) => e.match_id === m.id && e.type === 'gol' && e.player_id === id).length
-            const as = ed.events.filter((e) => e.match_id === m.id && e.assist_player_id === id).length
+            const as = ed.events.filter((e) => e.match_id === m.id && e.type === 'gol' && e.assist_player_id === id).length
+            const nt = showNota ? ed.lives?.get(m.id)?.ratings.get(id)?.value : null
             return (
               <Link key={m.id} to={`/partida/${m.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-white/5">
                 <Crest team={h} size={18} /><span className="text-white truncate">{h?.short_name}</span>
                 <span className="font-semibold text-white tabular-nums">{gh} × {ga}</span>
                 <span className="text-white truncate">{a?.short_name}</span><Crest team={a} size={18} />
                 <span className="ml-auto text-xs text-prata/70">{[g && `${g} G`, as && `${as} A`, m.motm_player_id === id && 'craque'].filter(Boolean).join(' · ')}</span>
+                {nt != null && <NotaBadge value={nt} />}
               </Link>
             )
           })}

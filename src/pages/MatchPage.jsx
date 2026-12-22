@@ -1,21 +1,20 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, MapPin, Star, CirclePlay } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, MapPin, Star, CirclePlay } from 'lucide-react'
 import { useData, useEdition } from '../lib/store'
-import { bracket, eventMinute, isDone, isLive, PHASE_LABEL, ROLE_LABEL, scoreOf } from '../lib/compute'
+import { bracket, eventMinute, isDone, isLive, PHASE_LABEL, scoreOf } from '../lib/compute'
 import { fmtDateTime, youtubeId } from '../lib/format'
 import { Avatar, Card, Crest, Empty, LiveClock, MatchRow, Tabs, TeamName } from '../components/ui'
-import Pitch from '../components/Pitch'
 import { Bump } from '../components/motion'
-
-const ICON = { gol: '⚽', gol_contra: '⚽', amarelo: '🟨', vermelho: '🟥' }
+import { LiveLineup, MatchStats, NotaBadge } from '../components/LiveLineup'
+import { EV, KEY_EVENTS, matchLive, notaConfig } from '../lib/live'
 
 export default function MatchPage() {
   const { id } = useParams()
-  const { data } = useData()
+  const { data, settings } = useData()
   const m = data.matches.find((x) => x.id === id)
   const ed = useEdition(m?.edition_id)
-  const [tab, setTab] = useState('resumo')
+  const [tab, setTab] = useState(null)
   const b = useMemo(() => (m ? bracket({ matches: ed.matches, table: ed.table, events: ed.events }).find((x) => x.match.id === m.id) : null), [m, ed])
   if (!m) return <Empty>Partida não encontrada.</Empty>
 
@@ -23,8 +22,14 @@ export default function MatchPage() {
   const home = ed.teamById.get(homeId), away = ed.teamById.get(awayId)
   const mm = { ...m, home_team_id: homeId, away_team_id: awayId }
   const [gh, ga] = scoreOf(mm, ed.events)
-  const evs = ed.events.filter((e) => e.match_id === m.id).sort((a, b2) => a.period - b2.period || a.second - b2.second || a.created_at.localeCompare(b2.created_at))
+  const evs = ed.events.filter((e) => e.match_id === m.id && KEY_EVENTS.has(e.type)).sort((a, b2) => a.period - b2.period || a.second - b2.second || a.created_at.localeCompare(b2.created_at))
   const started = isDone(m) || isLive(m)
+  const nota = notaConfig(settings)
+  const show = nota.publica !== false
+  const live = matchLive(mm, ed.matchPlayers, ed.events, nota)
+  const hasLineup = !!(live.teams[homeId]?.hasLineup || live.teams[awayId]?.hasLineup)
+  const cur = tab || (hasLineup ? 'escalacoes' : 'resumo')
+  const top = show && started ? [...live.ratings.entries()].sort((x, y) => y[1].value - x[1].value)[0] : null
   const motm = m.motm_player_id ? ed.playerById.get(m.motm_player_id) : null
   const yt = youtubeId(m.youtube_url || '')
 
@@ -67,37 +72,59 @@ export default function MatchPage() {
         )}
       </Card>
 
+      {!motm && top && isLive(m) && (() => {
+        const pl = ed.playerById.get(top[0])
+        return pl ? (
+          <button type="button" onClick={() => setTab('escalacoes')} className="w-full text-left">
+            <Card className="p-3.5 flex items-center gap-3">
+              <Avatar player={pl} size={40} />
+              <div className="flex-1 min-w-0"><p className="text-[11px] text-prata/60">Melhor nota até agora</p><p className="text-white font-semibold truncate">{pl.name}</p></div>
+              <NotaBadge value={top[1].value} />
+            </Card>
+          </button>
+        ) : null
+      })()}
+
       {motm && (
         <Link to={`/jogador/${motm.id}`}>
           <Card className="p-4 flex items-center gap-3 border-amber-400/40">
             <Avatar player={motm} size={48} ring="#F5C542" />
             <div className="flex-1"><p className="text-[11px] uppercase tracking-widest text-amber-300 flex items-center gap-1"><Star size={12} />Craque da partida</p><p className="text-white font-semibold">{motm.name}</p></div>
+            {show && live.ratings.get(motm.id) && <NotaBadge value={live.ratings.get(motm.id).value} />}
           </Card>
         </Link>
       )}
 
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'resumo', label: 'Resumo' }, { value: 'escalacoes', label: 'Escalações' }, { value: 'info', label: 'Informações' }]} />
+      <Tabs value={cur} onChange={setTab} tabs={[{ value: 'resumo', label: 'Resumo' }, { value: 'escalacoes', label: 'Escalações' }, ...(started ? [{ value: 'estatisticas', label: 'Estatísticas' }] : []), { value: 'info', label: 'Informações' }]} />
 
-      {tab === 'resumo' && (
+      {cur === 'resumo' && (
         <Card className="p-4">
           {evs.length === 0 ? <Empty>{started ? 'Nenhum lance registrado ainda.' : 'A linha do tempo aparece quando a partida começar.'}</Empty> : (
             <ol className="space-y-1">
               {evs.map((e, i) => {
-                const side = e.type === 'gol' || e.type === 'gol_contra' ? e.team_id : ed.rosters.find((r) => r.player_id === e.player_id)?.team_id ?? e.team_id
-                const left = side === homeId
+                const left = e.team_id === homeId
                 const p = ed.playerById.get(e.player_id), as = ed.playerById.get(e.assist_player_id)
+                const sub = e.type === 'sub'
                 const newPeriod = i === 0 || evs[i - 1].period !== e.period
                 return (
                   <li key={e.id}>
                     {newPeriod && <div className="text-center text-[11px] uppercase tracking-widest text-prata/50 py-2">{e.period === 2 ? '2º tempo' : '1º tempo'}</div>}
                     <div className={`flex items-center gap-3 ${left ? '' : 'flex-row-reverse text-right'}`}>
                       <span className="w-10 text-center text-xs font-semibold text-prata/70 tabular-nums">{eventMinute(e, m)}'</span>
-                      <span className="text-lg">{ICON[e.type]}</span>
-                      <div className="min-w-0">
-                        <p className="text-white text-sm">{p ? <Link to={`/jogador/${p.id}`}>{p.name}</Link> : 'Jogador'}{e.type === 'gol_contra' && <span className="text-prata/60"> (gol contra)</span>}</p>
-                        {as && <p className="text-xs text-prata/60">Assistência: <Link to={`/jogador/${as.id}`}>{as.name}</Link></p>}
-                        {e.note && <p className="text-xs text-prata/50">{e.note}</p>}
-                      </div>
+                      <span className="text-lg">{EV[e.type]?.icon}</span>
+                      {sub ? (
+                        <div className="min-w-0 text-sm">
+                          <p className={`flex items-center gap-1 text-white ${left ? '' : 'justify-end'}`}><ArrowUp size={14} className="text-emerald-400" />{as ? <Link to={`/jogador/${as.id}`}>{as.name}</Link> : '—'}</p>
+                          <p className={`flex items-center gap-1 text-prata/60 text-xs ${left ? '' : 'justify-end'}`}><ArrowDown size={13} className="text-red-400" />{p ? <Link to={`/jogador/${p.id}`}>{p.name}</Link> : '—'}</p>
+                        </div>
+                      ) : (
+                        <div className="min-w-0">
+                          <p className="text-white text-sm">{p ? <Link to={`/jogador/${p.id}`}>{p.name}</Link> : 'Jogador'}{e.type === 'gol_contra' && <span className="text-prata/60"> (gol contra)</span>}</p>
+                          {e.type === 'gol' && as && <p className="text-xs text-prata/60">Assistência: <Link to={`/jogador/${as.id}`}>{as.name}</Link></p>}
+                          {e.type !== 'gol' && e.type !== 'gol_contra' && <p className="text-xs text-prata/60">{EV[e.type]?.label}</p>}
+                          {e.note && <p className="text-xs text-prata/50">{e.note}</p>}
+                        </div>
+                      )}
                     </div>
                   </li>
                 )
@@ -108,9 +135,10 @@ export default function MatchPage() {
         </Card>
       )}
 
-      {tab === 'escalacoes' && <Lineups match={m} ed={ed} homeId={homeId} awayId={awayId} />}
+      {cur === 'escalacoes' && <LiveLineup m={mm} ed={ed} live={live} show={show} homeId={homeId} awayId={awayId} />}
+      {cur === 'estatisticas' && <MatchStats m={mm} ed={ed} live={live} show={show} homeId={homeId} awayId={awayId} />}
 
-      {tab === 'info' && (
+      {cur === 'info' && (
         <div className="space-y-4">
           <Card className="p-4 space-y-2 text-sm">
             <p><span className="text-prata/60">Fase:</span> <span className="text-white">{PHASE_LABEL[m.phase]}{m.round ? ` · Rodada ${m.round}` : ''}</span></p>
@@ -126,32 +154,6 @@ export default function MatchPage() {
           )}
           <HeadToHead match={m} home={home} away={away} />
         </div>
-      )}
-    </div>
-  )
-}
-
-function Lineups({ match, ed, homeId, awayId }) {
-  const [side, setSide] = useState('home')
-  const tid = side === 'home' ? homeId : awayId
-  const team = ed.teamById.get(tid)
-  const list = ed.matchPlayers.filter((mp) => mp.match_id === match.id && mp.team_id === tid)
-  const items = list.map((mp) => ({ player: ed.playerById.get(mp.player_id), role: mp.role, x: mp.x, y: mp.y, number: ed.rosters.find((r) => r.player_id === mp.player_id)?.number })).filter((i) => i.player)
-  const reserves = items.filter((i) => i.role === 'reserva')
-  return (
-    <div className="space-y-3">
-      <Tabs value={side} onChange={setSide} tabs={[{ value: 'home', label: ed.teamById.get(homeId)?.name || 'Mandante' }, { value: 'away', label: ed.teamById.get(awayId)?.name || 'Visitante' }]} />
-      {items.length === 0 ? <Empty>Escalação ainda não confirmada pela organização.</Empty> : (
-        <>
-          <Pitch items={items} color={team?.color_primary} />
-          {reserves.length > 0 && (
-            <Card className="p-4">
-              <p className="text-xs uppercase tracking-widest text-prata/60 mb-2">Reservas</p>
-              <div className="flex flex-wrap gap-3">{reserves.map((r) => <Link key={r.player.id} to={`/jogador/${r.player.id}`} className="flex items-center gap-2 text-sm text-white"><Avatar player={r.player} size={28} />{r.player.name}</Link>)}</div>
-            </Card>
-          )}
-          <p className="text-[11px] text-prata/50 text-center">{Object.entries(ROLE_LABEL).filter(([k]) => k !== 'reserva').map(([, v]) => v).join(' · ')}</p>
-        </>
       )}
     </div>
   )

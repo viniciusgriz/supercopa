@@ -1,26 +1,38 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Pause, Play, Square, Timer, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Pause, Play, RotateCcw, Square, Timer, Undo2, Wand2 } from 'lucide-react'
 import { useData, useEdition, useServerNow } from '../lib/store'
-import { bracket, bracketUpdates, clockText, elapsedSeconds, eventMinute, isDone, isLive, KNOCKOUT, PHASE_LABEL, ROLE_LABEL, scoreOf, standings } from '../lib/compute'
+import { bracket, bracketUpdates, clockText, elapsedSeconds, eventMinute, isDone, isLive, KNOCKOUT, PHASE_LABEL, scoreOf, standings } from '../lib/compute'
+import { DEFAULT_FORMATION, EV, FORMATIONS, formationSlots, matchLive, NOTA_CAMPOS, NOTA_PADRAO, notaConfig, SLOT_ROLE_LABEL } from '../lib/live'
 import { fromLocalInput, toLocalInput } from '../lib/format'
 import { Avatar, Card, Crest } from '../components/ui'
-import Pitch from '../components/Pitch'
+import { NotaBadge } from '../components/LiveLineup'
 import { useApi } from './api'
 import { Confirm, Field, Sheet, useToast } from './kit'
 
-const ICON = { gol: '⚽', gol_contra: '⚽', amarelo: '🟨', vermelho: '🟥' }
+// Botões do painel rápido: toque no lance, depois no rosto de quem fez.
+const ACTIONS = [
+  ['chute_gol', 'No gol'], ['chute_fora', 'Pra fora'], ['drible', 'Drible'],
+  ['desarme', 'Desarme'], ['defesa', 'Defesa'], ['sub', 'Troca'],
+  ['amarelo', 'Amarelo'], ['vermelho', 'Vermelho'], ['gol_contra', 'Gol contra'],
+  ['penalti_defendido', 'Pênalti defendido'], ['penalti_perdido', 'Pênalti perdido'], ['erro_gol', 'Erro → gol']
+]
+const ASK = {
+  gol: 'Quem fez o gol?', chute_gol: 'Quem finalizou no gol?', chute_fora: 'Quem finalizou pra fora?', drible: 'Quem driblou?',
+  desarme: 'Quem desarmou?', defesa: 'Qual goleiro defendeu?', sub: 'Quem sai?', amarelo: 'Quem levou amarelo?', vermelho: 'Quem levou vermelho?',
+  gol_contra: 'Quem fez o gol contra?', penalti_defendido: 'Qual goleiro defendeu o pênalti?', penalti_perdido: 'Quem perdeu o pênalti?', erro_gol: 'Quem errou e virou gol?'
+}
 
 export default function LiveControl() {
   const { id } = useParams()
-  const { data } = useData()
+  const { data, settings } = useData()
   const m0 = data.matches.find((x) => x.id === id)
   const ed = useEdition(m0?.edition_id)
   const api = useApi()
   const toast = useToast()
   const now = useServerNow(true)
   const [busy, setBusy] = useState(false)
-  const [sheet, setSheet] = useState(null) // {kind:'gol', team} | {kind:'cartao'} | {kind:'relogio'} | {kind:'editar', ev}
+  const [sheet, setSheet] = useState(null) // {kind:'lance', type, sec, period} | {kind:'relogio'} | {kind:'editar', ev}
   const [ask, setAsk] = useState(null)
   const [tab, setTab] = useState('lances')
 
@@ -31,8 +43,12 @@ export default function LiveControl() {
   const home = ed.teamById.get(homeId), away = ed.teamById.get(awayId)
   const [gh, ga] = scoreOf(m, ed.events)
   const sec = elapsedSeconds(m0, now)
-  const evs = ed.events.filter((e) => e.match_id === id).sort((a, c) => c.period - a.period || c.second - a.second || c.created_at.localeCompare(a.created_at))
+  const matchEvents = ed.events.filter((e) => e.match_id === id)
+  const evs = [...matchEvents].sort((a, c) => c.period - a.period || c.second - a.second || String(c.created_at).localeCompare(String(a.created_at)))
+  const last = [...matchEvents].sort((a, c) => String(c.created_at || '').localeCompare(String(a.created_at || '')))[0]
   const ko = KNOCKOUT.includes(m0.phase)
+  const nota = notaConfig(settings)
+  const live = matchLive(m, ed.matchPlayers, ed.events, nota)
 
   const run = async (fn, okMsg) => {
     if (busy) return
@@ -59,6 +75,10 @@ export default function LiveControl() {
   const halftime = () => run(() => patch({ status: 'intervalo', clock_running: false, elapsed_before: sec, period_started_at: null }), 'Intervalo')
   const second = () => run(() => patch({ status: 'ao_vivo', period: 2, elapsed_before: 0, clock_running: true, period_started_at: api.serverIso() }), '2º tempo iniciado')
   const reopen = () => run(() => patch({ status: 'ao_vivo', clock_running: false, period_started_at: null, winner_team_id: null }), 'Partida reaberta')
+  const unstart = () => run(async () => {
+    for (const e of matchEvents) { const r = await api.remove('events', { id: e.id }); if (r.error) return r }
+    return patch({ status: 'agendado', period: 1, clock_running: false, period_started_at: null, elapsed_before: 0, winner_team_id: null, motm_player_id: null })
+  }, 'Partida voltou para "não iniciada"')
 
   const finish = async () => {
     if (ko && gh === ga && (m0.pen_home == null || m0.pen_away == null || m0.pen_home === m0.pen_away)) {
@@ -81,6 +101,9 @@ export default function LiveControl() {
       return {}
     }, 'Partida encerrada e tabela atualizada')
   }
+
+  const open = (type) => setSheet({ kind: 'lance', type, sec, period: m0.status === 'intervalo' ? 1 : (m0.period || 1) })
+  const undoLast = () => run(() => api.remove('events', { id: last.id }), 'Lance desfeito')
 
   return (
     <div className="space-y-4">
@@ -110,19 +133,38 @@ export default function LiveControl() {
           {(m0.status === 'ao_vivo' && m0.period === 2) && <button className="btn-danger" disabled={busy} onClick={() => setAsk({ text: 'Encerrar a partida? A classificação e o mata-mata serão atualizados.', yes: 'Encerrar', fn: finish, danger: true })}><Square size={16} />Encerrar</button>}
           {m0.status === 'encerrado' && <button className="btn-ghost col-span-2" disabled={busy} onClick={() => setAsk({ text: 'Reabrir a partida para corrigir algo?', yes: 'Reabrir', fn: reopen })}><Undo2 size={16} />Reabrir partida</button>}
           {(isLive(m0)) && <button className="btn-ghost col-span-2" onClick={() => setSheet({ kind: 'relogio' })}><Timer size={16} />Corrigir cronômetro</button>}
+          {isLive(m0) && sec < 600 && m0.period === 1 && (
+            <button className="col-span-2 text-xs text-prata/60 py-1" onClick={() => setAsk({ text: `Voltar este jogo para "não iniciada"? ${matchEvents.length ? `Os ${matchEvents.length} lances lançados serão apagados.` : ''} Use se iniciou por engano ou para teste.`, yes: 'Voltar para não iniciada', danger: true, fn: unstart })}>
+              <RotateCcw size={12} className="inline mr-1" />Iniciou por engano? Voltar para "não iniciada"
+            </button>
+          )}
         </div>
       </Card>
 
       {(isLive(m0) || isDone(m0)) && (
-        <div className="grid grid-cols-2 gap-2">
-          <button className="rounded-2xl py-5 font-display font-black italic uppercase text-lg" style={{ background: home?.color_primary, color: contrastFor(home) }} onClick={() => setSheet({ kind: 'gol', team: homeId })}>⚽ Gol {home?.short_name}</button>
-          <button className="rounded-2xl py-5 font-display font-black italic uppercase text-lg" style={{ background: away?.color_primary, color: contrastFor(away) }} onClick={() => setSheet({ kind: 'gol', team: awayId })}>⚽ Gol {away?.short_name}</button>
-          <button className="btn-ghost col-span-2 py-3" onClick={() => setSheet({ kind: 'cartao' })}>🟨 🟥 Cartão</button>
-        </div>
+        <section className="space-y-2">
+          <button className="w-full rounded-2xl py-4 font-display font-black italic uppercase text-xl bg-white text-midnight press flex items-center justify-center gap-2" onClick={() => open('gol')}>⚽ Gol</button>
+          <div className="grid grid-cols-3 gap-2">
+            {ACTIONS.map(([t, label]) => (
+              <button key={t} onClick={() => open(t)} className="press rounded-2xl border border-line bg-card py-3 px-1 flex flex-col items-center gap-1 active:bg-violeta/25">
+                <span className="text-xl leading-none">{EV[t].icon}</span>
+                <span className="text-[12px] text-white leading-tight text-center">{label}</span>
+              </button>
+            ))}
+          </div>
+          {last && (
+            <div className="flex items-center gap-2 rounded-2xl border border-line bg-midnight/60 pl-3 pr-1.5 py-1.5">
+              <span className="text-lg">{EV[last.type]?.icon}</span>
+              <span className="flex-1 min-w-0 text-sm text-white truncate"><span className="text-prata/60">Último: </span>{eventText(last, ed)} <span className="text-prata/50">{eventMinute(last, m0)}'</span></span>
+              <button className="text-xs text-violeta px-2 py-2" onClick={() => setSheet({ kind: 'editar', ev: last })}>Corrigir</button>
+              <button className="text-xs text-red-300 px-2 py-2" disabled={busy} onClick={undoLast}>Desfazer</button>
+            </div>
+          )}
+        </section>
       )}
 
       <div className="flex gap-2 overflow-x-auto no-scrollbar">
-        {[['lances', 'Lances'], ['escalacao', 'Escalação'], ['craque', 'Craque'], ['jogo', 'Dados do jogo']].map(([v, l]) => (
+        {[['lances', 'Lances'], ['escalacao', 'Escalação'], ['craque', 'Craque e notas'], ['nota', 'Pesos da nota'], ['jogo', 'Dados do jogo']].map(([v, l]) => (
           <button key={v} onClick={() => setTab(v)} className={`px-4 py-2 rounded-full text-sm whitespace-nowrap border ${tab === v ? 'bg-white text-midnight border-white font-semibold' : 'bg-ink border-line text-prata/80'}`}>{l}</button>
         ))}
       </div>
@@ -131,14 +173,14 @@ export default function LiveControl() {
         <Card className="divide-y divide-line/70">
           {evs.length === 0 && <p className="p-4 text-sm text-prata/60">Nenhum lance registrado.</p>}
           {evs.map((e) => {
-            const p = ed.playerById.get(e.player_id), as = ed.playerById.get(e.assist_player_id), t = ed.teamById.get(e.team_id)
+            const t = ed.teamById.get(e.team_id)
             return (
               <div key={e.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="w-9 text-xs text-prata/70 tabular-nums">{eventMinute(e, m0)}'</span>
-                <span>{ICON[e.type]}</span>
+                <span>{EV[e.type]?.icon}</span>
                 <div className="flex-1 min-w-0 text-sm">
-                  <p className="text-white truncate">{p?.name || '—'}{e.type === 'gol_contra' ? ' (contra)' : ''} <span className="text-prata/50">· {t?.short_name}</span></p>
-                  {as && <p className="text-xs text-prata/60">Assist.: {as.name}</p>}
+                  <p className="text-white truncate">{eventText(e, ed)} <span className="text-prata/50">· {t?.short_name}</span></p>
+                  <p className="text-xs text-prata/60">{EV[e.type]?.label}{e.note ? ` · ${e.note}` : ''}</p>
                 </div>
                 <button className="text-xs text-violeta px-2 py-1" onClick={() => setSheet({ kind: 'editar', ev: e })}>Editar</button>
                 <button className="text-xs text-red-300 px-2 py-1" onClick={() => setAsk({ text: 'Desfazer este lance?', yes: 'Desfazer', danger: true, fn: () => run(() => api.remove('events', { id: e.id }), 'Lance desfeito') })}>Desfazer</button>
@@ -148,12 +190,12 @@ export default function LiveControl() {
         </Card>
       )}
 
-      {tab === 'escalacao' && <LineupEditor m={m} ed={ed} homeId={homeId} awayId={awayId} />}
-      {tab === 'craque' && <MotmEditor m={m0} ed={ed} homeId={homeId} awayId={awayId} />}
+      {tab === 'escalacao' && <LineupBuilder m={m} ed={ed} live={live} homeId={homeId} awayId={awayId} />}
+      {tab === 'craque' && <MotmEditor m={m0} ed={ed} live={live} homeId={homeId} awayId={awayId} />}
+      {tab === 'nota' && <NotaEditor />}
       {tab === 'jogo' && <MatchDataEditor m={m0} ed={ed} ko={ko} homeId={homeId} awayId={awayId} />}
 
-      {sheet?.kind === 'gol' && <GoalSheet key={sheet.team} m={m} ed={ed} teamId={sheet.team} sec={sec} onClose={() => setSheet(null)} />}
-      {sheet?.kind === 'cartao' && <CardSheet m={m} ed={ed} sec={sec} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'lance' && <ActionSheet key={sheet.type + sheet.sec} st={sheet} m={m} ed={ed} live={live} homeId={homeId} awayId={awayId} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'editar' && <EditEventSheet m={m} ed={ed} ev={sheet.ev} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'relogio' && <ClockSheet m={m0} sec={sec} onClose={() => setSheet(null)} />}
       <Confirm open={!!ask} text={ask?.text} yes={ask?.yes} danger={ask?.danger} onNo={() => setAsk(null)} onYes={() => { const f = ask.fn; setAsk(null); f() }} />
@@ -161,96 +203,148 @@ export default function LiveControl() {
   )
 }
 
-function contrastFor(t) {
-  if (!t) return '#fff'
-  const h = t.color_primary.replace('#', ''); const n = parseInt(h, 16)
-  return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#05091C' : '#fff'
+function eventText(e, ed) {
+  const p = ed.playerById.get(e.player_id)?.name, a = ed.playerById.get(e.assist_player_id)?.name
+  if (e.type === 'sub') return `entra ${a || '—'}, sai ${p || '—'}`
+  if (e.type === 'gol') return `${p || '—'}${a ? ` (assist. ${a})` : ''}`
+  if (e.type === 'gol_contra') return `${p || '—'} (contra)`
+  return p || '—'
 }
 
 function rosterOf(ed, teamId, matchId) {
-  const played = new Set(ed.matchPlayers.filter((mp) => mp.match_id === matchId && mp.team_id === teamId).map((mp) => mp.player_id))
+  const played = new Set(ed.matchPlayers.filter((mp) => mp.match_id === matchId && mp.team_id === teamId && mp.slot != null).map((mp) => mp.player_id))
   return ed.rosters.filter((r) => r.team_id === teamId)
     .map((r) => ({ r, p: ed.playerById.get(r.player_id), on: played.has(r.player_id) }))
     .filter((x) => x.p)
-    .sort((a, b) => (b.on - a.on) || (a.r.is_gk - b.r.is_gk) || (a.r.number ?? 99) - (b.r.number ?? 99) || a.p.name.localeCompare(b.p.name))
+    .sort((a, b) => (b.on - a.on) || (b.r.is_gk - a.r.is_gk) || (a.r.number ?? 99) - (b.r.number ?? 99) || a.p.name.localeCompare(b.p.name))
 }
 
-function PlayerGrid({ list, onPick, selected, extra }) {
+// Em campo agora (pela escalação e trocas) e banco. Sem escalação montada, mostra o elenco inteiro.
+function sideLists(ed, live, tid, matchId) {
+  const roster = rosterOf(ed, tid, matchId)
+  const T = live.teams[tid]
+  if (!T?.hasLineup) return { field: roster, bench: [], noLineup: true }
+  const byId = new Map(roster.map((x) => [x.p.id, x]))
+  const onIds = [...T.field.entries()].sort((a, b) => a[0] - b[0]).map(([, pid]) => pid)
+  const field = onIds.map((pid) => byId.get(pid) || { p: ed.playerById.get(pid), r: null }).filter((x) => x.p)
+  const bench = roster.filter((x) => !onIds.includes(x.p.id))
+  return { field, bench }
+}
+
+function FaceGrid({ list, onPick, disabled, ratings }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {extra}
-      {list.map(({ p, r, on }) => (
-        <button key={p.id} type="button" onClick={() => onPick(p.id)}
-          className={`flex items-center gap-2 p-2 rounded-xl border text-left ${selected === p.id ? 'border-violeta bg-violeta/20' : 'border-line bg-midnight'} ${on ? '' : 'opacity-70'}`}>
-          <Avatar player={p} size={34} />
-          <span className="text-sm text-white leading-tight min-w-0 truncate">{r?.number != null ? `${r.number} · ` : ''}{p.name}</span>
+    <div className="grid grid-cols-3 gap-2">
+      {list.map(({ p, r }) => (
+        <button key={p.id} type="button" disabled={disabled} onClick={() => onPick(p)}
+          className="press relative flex flex-col items-center gap-1 rounded-2xl border border-line bg-midnight/60 pt-2.5 pb-2 px-1 active:bg-violeta/25">
+          <Avatar player={p} size={50} />
+          {ratings?.get(p.id) && <span className="absolute top-1.5 right-1.5"><NotaBadge value={ratings.get(p.id).value} /></span>}
+          <span className="text-[12px] text-white leading-tight text-center max-w-full truncate">{r?.number != null && <span className="text-prata/55">{r.number} </span>}{p.name}</span>
         </button>
       ))}
     </div>
   )
 }
 
-function GoalSheet({ m, ed, teamId, sec, onClose }) {
+function ActionSheet({ st, m, ed, live, homeId, awayId, onClose }) {
   const api = useApi(); const toast = useToast()
-  const [own, setOwn] = useState(false)
-  const [scorer, setScorer] = useState(null)
-  const [assist, setAssist] = useState(undefined)
+  const [step, setStep] = useState('player')
+  const [first, setFirst] = useState(null) // { p, tid }
+  const [pen, setPen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [eid] = useState(api.uuid)
-  const otherId = teamId === m.home_team_id ? m.away_team_id : m.home_team_id
-  const scorerList = rosterOf(ed, own ? otherId : teamId, m.id)
-  const assistList = rosterOf(ed, teamId, m.id).filter((x) => x.p.id !== scorer)
-  const team = ed.teamById.get(teamId)
-  const save = async () => {
+  const other = (tid) => (tid === homeId ? awayId : homeId)
+  const minute = eventMinute({ second: st.sec, period: st.period }, m)
+  const base = () => ({ match_id: m.id, edition_id: m.edition_id, period: st.period, second: st.sec })
+
+  const insert = async (rows, msg) => {
     setBusy(true)
-    const { error } = await api.insert('events', { id: eid, match_id: m.id, edition_id: m.edition_id, type: own ? 'gol_contra' : 'gol', team_id: teamId, player_id: scorer, assist_player_id: own ? null : (assist || null), period: m.period || 1, second: sec })
+    for (const row of rows) {
+      const { error } = await api.insert('events', { id: api.uuid(), created_at: api.serverIso(), ...base(), ...row })
+      if (error) { setBusy(false); return toast('Erro: ' + error.message, 'erro') }
+    }
     setBusy(false)
-    if (error && !String(error.message).includes('duplicate')) return toast('Erro: ' + error.message, 'erro')
-    toast(`Gol do ${team?.name} registrado`); onClose()
+    toast(`${msg} · ${minute}'`)
+    onClose()
   }
+
+  const pickFirst = (p, tid) => {
+    const t = st.type
+    if (t === 'gol') { setFirst({ p, tid }); setStep('assist'); return }
+    if (t === 'sub') { setFirst({ p, tid }); setStep('in'); return }
+    if (t === 'penalti_defendido') { setFirst({ p, tid }); setStep('shooter'); return }
+    if (t === 'gol_contra') return insert([{ type: 'gol_contra', team_id: other(tid), player_id: p.id }], `Gol contra de ${p.name}`)
+    insert([{ type: t, team_id: tid, player_id: p.id }], `${EV[t].label} · ${p.name}`)
+  }
+  const saveGoal = (assist) => insert([{ type: 'gol', team_id: first.tid, player_id: first.p.id, assist_player_id: assist?.id || null, note: pen ? 'Pênalti' : null }], `Gol de ${first.p.name}${assist ? `, assist. ${assist.name}` : ''}`)
+  const saveSub = (inP) => insert([{ type: 'sub', team_id: first.tid, player_id: first.p.id, assist_player_id: inP.id }], `Troca: entra ${inP.name}, sai ${first.p.name}`)
+  const saveSave = (shooter) => insert([
+    { type: 'penalti_defendido', team_id: first.tid, player_id: first.p.id },
+    ...(shooter ? [{ type: 'penalti_perdido', team_id: other(first.tid), player_id: shooter.id }] : [])
+  ], `Pênalti defendido por ${first.p.name}`)
+
+  const title = step === 'assist' ? `Gol de ${first.p.name} · assistência?` : step === 'in' ? `Sai ${first.p.name} · quem entra?` : step === 'shooter' ? 'Quem bateu o pênalti?' : ASK[st.type]
+  const teams = [homeId, awayId]
+
   return (
-    <Sheet open onClose={onClose} title={`Gol · ${team?.name}`}>
-      <div className="space-y-4">
-        <label className="flex items-center gap-2 text-sm text-prata"><input type="checkbox" className="w-5 h-5" checked={own} onChange={(e) => { setOwn(e.target.checked); setScorer(null) }} />Gol contra (marcado por jogador do adversário)</label>
-        <div><p className="text-xs text-prata/70 mb-2">{own ? 'Quem fez contra' : 'Quem marcou'}</p><PlayerGrid list={scorerList} selected={scorer} onPick={setScorer} /></div>
-        {!own && scorer && (
-          <div><p className="text-xs text-prata/70 mb-2">Assistência</p>
-            <PlayerGrid list={assistList} selected={assist} onPick={setAssist}
-              extra={<button type="button" onClick={() => setAssist(null)} className={`p-2 rounded-xl border text-sm ${assist === null ? 'border-violeta bg-violeta/20 text-white' : 'border-line bg-midnight text-prata'}`}>Sem assistência</button>} />
+    <Sheet open onClose={onClose} title={`${EV[st.type].icon} ${title}`}>
+      <p className="text-xs text-prata/60 -mt-2 mb-3">Marcado aos {minute}' · {st.period}º tempo</p>
+      {step === 'player' && (
+        <div className="space-y-4">
+          {teams.map((tid) => {
+            const L = sideLists(ed, live, tid, m.id)
+            const team = ed.teamById.get(tid)
+            return (
+              <section key={tid}>
+                <p className="flex items-center gap-2 text-sm text-white mb-2"><Crest team={team} size={20} />{team?.name}<span className="text-xs text-prata/50">{L.noLineup ? '· elenco (escalação não montada)' : '· em campo'}</span></p>
+                <FaceGrid list={L.field} disabled={busy} ratings={live.ratings} onPick={(p) => pickFirst(p, tid)} />
+              </section>
+            )
+          })}
+        </div>
+      )}
+      {step === 'assist' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button disabled={busy} onClick={() => saveGoal(null)} className="btn-primary py-3.5">Sem assistência</button>
+            <button onClick={() => setPen((x) => !x)} className={`rounded-2xl border py-3 text-sm ${pen ? 'border-violeta bg-violeta/25 text-white' : 'border-line text-prata'}`}>{pen ? '✓ ' : ''}Foi de pênalti</button>
           </div>
-        )}
-        <button className="btn-primary w-full py-3.5" disabled={busy || !scorer || (!own && assist === undefined)} onClick={save}>Confirmar gol · {clockText(sec)}</button>
-      </div>
+          <FaceGrid list={sideLists(ed, live, first.tid, m.id).field.filter((x) => x.p.id !== first.p.id)} disabled={busy} ratings={live.ratings} onPick={saveGoal} />
+          <button className="text-xs text-prata/60 w-full py-2" onClick={() => { setStep('player'); setFirst(null) }}>Voltar e escolher outro autor</button>
+        </div>
+      )}
+      {step === 'in' && (() => {
+        const L = sideLists(ed, live, first.tid, m.id)
+        return (
+          <div className="space-y-3">
+            {L.noLineup ? <p className="text-sm text-prata/70">Monte a escalação deste time para o site saber quem está em campo. Por enquanto escolha no elenco:</p> : null}
+            {(L.noLineup ? L.field.filter((x) => x.p.id !== first.p.id) : L.bench).length === 0 ? <p className="text-sm text-prata/70">Ninguém no banco.</p>
+              : <FaceGrid list={L.noLineup ? L.field.filter((x) => x.p.id !== first.p.id) : L.bench} disabled={busy} ratings={live.ratings} onPick={saveSub} />}
+            <button className="text-xs text-prata/60 w-full py-2" onClick={() => { setStep('player'); setFirst(null) }}>Voltar</button>
+          </div>
+        )
+      })()}
+      {step === 'shooter' && (
+        <div className="space-y-3">
+          <button disabled={busy} onClick={() => saveSave(null)} className="btn-ghost w-full py-3">Pular (não sei quem bateu)</button>
+          <FaceGrid list={sideLists(ed, live, other(first.tid), m.id).field} disabled={busy} ratings={live.ratings} onPick={saveSave} />
+        </div>
+      )}
     </Sheet>
   )
 }
 
-function CardSheet({ m, ed, sec, onClose }) {
-  const api = useApi(); const toast = useToast()
-  const [team, setTeam] = useState(m.home_team_id)
-  const [player, setPlayer] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [eid] = useState(api.uuid)
-  const save = async (type) => {
-    setBusy(true)
-    const { error } = await api.insert('events', { id: eid, match_id: m.id, edition_id: m.edition_id, type, team_id: team, player_id: player, period: m.period || 1, second: sec })
-    setBusy(false)
-    if (error && !String(error.message).includes('duplicate')) return toast('Erro: ' + error.message, 'erro')
-    toast('Cartão registrado'); onClose()
-  }
+function PlayerGrid({ list, onPick, selected, extra }) {
   return (
-    <Sheet open onClose={onClose} title="Cartão">
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          {[m.home_team_id, m.away_team_id].map((t) => <button key={t} onClick={() => { setTeam(t); setPlayer(null) }} className={`p-2 rounded-xl border flex items-center gap-2 ${team === t ? 'border-violeta bg-violeta/20' : 'border-line'}`}><Crest team={ed.teamById.get(t)} size={24} /><span className="text-white text-sm">{ed.teamById.get(t)?.name}</span></button>)}
-        </div>
-        <PlayerGrid list={rosterOf(ed, team, m.id)} selected={player} onPick={setPlayer} />
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn py-3.5 bg-yellow-400 text-midnight" disabled={busy || !player} onClick={() => save('amarelo')}>Amarelo</button>
-          <button className="btn py-3.5 bg-red-600 text-white" disabled={busy || !player} onClick={() => save('vermelho')}>Vermelho</button>
-        </div>
-      </div>
-    </Sheet>
+    <div className="grid grid-cols-2 gap-2">
+      {extra}
+      {list.map(({ p, r }) => (
+        <button key={p.id} type="button" onClick={() => onPick(p.id)}
+          className={`flex items-center gap-2 p-2 rounded-xl border text-left ${selected === p.id ? 'border-violeta bg-violeta/20' : 'border-line bg-midnight'}`}>
+          <Avatar player={p} size={34} />
+          <span className="text-sm text-white leading-tight min-w-0 truncate">{r?.number != null ? `${r.number} · ` : ''}{p.name}</span>
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -260,26 +354,197 @@ function EditEventSheet({ m, ed, ev, onClose }) {
   const [assist, setAssist] = useState(ev.assist_player_id)
   const [period, setPeriod] = useState(ev.period)
   const [minute, setMinute] = useState(Math.floor(ev.second / 60) + 1)
-  const goal = ev.type === 'gol' || ev.type === 'gol_contra'
-  const scorerTeam = ev.type === 'gol_contra' ? (ev.team_id === m.home_team_id ? m.away_team_id : m.home_team_id) : (goal ? ev.team_id : ed.rosters.find((r) => r.player_id === ev.player_id)?.team_id ?? ev.team_id)
+  const other = (tid) => (tid === m.home_team_id ? m.away_team_id : m.home_team_id)
+  const playerTeam = ev.type === 'gol_contra' ? other(ev.team_id) : ev.team_id
+  const sub = ev.type === 'sub'
   const save = async () => {
-    const { error } = await api.update('events', { id: ev.id }, { player_id: player, assist_player_id: ev.type === 'gol' ? assist : null, period: Number(period), second: Math.max(0, (Number(minute) - 1) * 60) })
+    const { error } = await api.update('events', { id: ev.id }, { player_id: player, assist_player_id: ev.type === 'gol' || sub ? assist : null, period: Number(period), second: Math.max(0, (Number(minute) - 1) * 60) })
     if (error) return toast('Erro: ' + error.message, 'erro')
     toast('Lance corrigido'); onClose()
   }
   return (
-    <Sheet open onClose={onClose} title="Corrigir lance">
+    <Sheet open onClose={onClose} title={`Corrigir · ${EV[ev.type]?.label || 'lance'}`}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
           <Field label="Tempo"><select value={period} onChange={(e) => setPeriod(e.target.value)}><option value={1}>1º tempo</option><option value={2}>2º tempo</option></select></Field>
           <Field label="Minuto do tempo"><input type="number" min="1" value={minute} onChange={(e) => setMinute(e.target.value)} /></Field>
         </div>
-        <div><p className="text-xs text-prata/70 mb-2">Jogador</p><PlayerGrid list={rosterOf(ed, scorerTeam, m.id)} selected={player} onPick={setPlayer} /></div>
+        <div><p className="text-xs text-prata/70 mb-2">{sub ? 'Quem saiu' : 'Jogador'}</p><PlayerGrid list={rosterOf(ed, playerTeam, m.id)} selected={player} onPick={setPlayer} /></div>
+        {sub && <div><p className="text-xs text-prata/70 mb-2">Quem entrou</p><PlayerGrid list={rosterOf(ed, ev.team_id, m.id).filter((x) => x.p.id !== player)} selected={assist} onPick={setAssist} /></div>}
         {ev.type === 'gol' && <div><p className="text-xs text-prata/70 mb-2">Assistência</p><PlayerGrid list={rosterOf(ed, ev.team_id, m.id).filter((x) => x.p.id !== player)} selected={assist} onPick={setAssist}
           extra={<button type="button" onClick={() => setAssist(null)} className={`p-2 rounded-xl border text-sm ${assist === null ? 'border-violeta bg-violeta/20 text-white' : 'border-line text-prata'}`}>Sem assistência</button>} /></div>}
         <button className="btn-primary w-full" onClick={save}>Salvar correção</button>
       </div>
     </Sheet>
+  )
+}
+
+// Escalação inicial: formação + quem fica em cada posição. O resto do elenco vai para o banco.
+function LineupBuilder({ m, ed, live, homeId, awayId }) {
+  const api = useApi(); const toast = useToast()
+  const [side, setSide] = useState(homeId)
+  const [slotPick, setSlotPick] = useState(null)
+  const T = live.teams[side]
+  const formation = T?.formation || DEFAULT_FORMATION
+  const roster = rosterOf(ed, side, m.id)
+  const mps = ed.matchPlayers.filter((mp) => mp.match_id === m.id && mp.team_id === side)
+  const bySlot = new Map(mps.filter((x) => x.slot != null).map((x) => [x.slot, x.player_id]))
+  const slotOf = (pid) => [...bySlot.entries()].find(([, x]) => x === pid)?.[0]
+  const fKey = side === homeId ? 'home_formation' : 'away_formation'
+  const started = isLive(m) || isDone(m)
+
+  const saveAll = async (map, f = formation) => {
+    const slots = formationSlots(f)
+    const rows = roster.map(({ p }) => {
+      const slot = [...map.entries()].find(([, x]) => x === p.id)?.[0]
+      const s = slots.find((x) => x.slot === slot)
+      return { match_id: m.id, player_id: p.id, team_id: side, slot: s ? slot : null, role: s ? s.role : 'reserva', x: null, y: null }
+    })
+    const { error } = await api.upsert('match_players', rows)
+    if (error) toast('Erro: ' + error.message, 'erro')
+  }
+  const assign = (slot, pid) => {
+    const map = new Map(bySlot)
+    const prevSlot = slotOf(pid), prevPid = map.get(slot)
+    if (prevSlot != null) { if (prevPid) map.set(prevSlot, prevPid); else map.delete(prevSlot) }
+    map.set(slot, pid)
+    setSlotPick(null)
+    saveAll(map)
+  }
+  const clearSlot = (slot) => { const map = new Map(bySlot); map.delete(slot); setSlotPick(null); saveAll(map) }
+  const auto = () => {
+    const map = new Map(bySlot)
+    const used = new Set(map.values())
+    const free = roster.filter((x) => !used.has(x.p.id))
+    if (!map.has(0)) { const gk = free.find((x) => x.r.is_gk); if (gk) { map.set(0, gk.p.id); used.add(gk.p.id) } }
+    const rest = free.filter((x) => !used.has(x.p.id) && !x.r.is_gk)
+    for (let s = 1; s <= 5; s++) if (!map.has(s) && rest.length) map.set(s, rest.shift().p.id)
+    saveAll(map)
+  }
+  const setFormation = async (f) => {
+    const { error } = await api.update('matches', { id: m.id }, { [fKey]: f })
+    if (error) return toast('Erro: ' + error.message, 'erro')
+    if (bySlot.size) await saveAll(bySlot, f)
+  }
+  const clearAll = () => saveAll(new Map())
+  const slots = formationSlots(formation)
+  const bench = roster.filter((x) => slotOf(x.p.id) == null)
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {[homeId, awayId].map((t) => <button key={t} onClick={() => setSide(t)} className={`p-2 rounded-xl border flex items-center gap-2 ${side === t ? 'border-violeta bg-violeta/20' : 'border-line'}`}><Crest team={ed.teamById.get(t)} size={24} /><span className="text-white text-sm truncate">{ed.teamById.get(t)?.name}</span></button>)}
+      </div>
+      {started && <p className="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">O jogo já começou. Mudar aqui altera quem começou jogando. Para trocar alguém agora, use o botão 🔁 Troca no painel de lances.</p>}
+      <div>
+        <p className="text-xs text-prata/70 mb-2">Formação (goleiro + 5 na linha)</p>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar">
+          {FORMATIONS.map((f) => <button key={f} onClick={() => setFormation(f)} className={`px-3.5 py-2 rounded-full text-sm border tabular-nums whitespace-nowrap ${formation === f ? 'bg-white text-midnight border-white font-semibold' : 'border-line text-prata'}`}>{f}</button>)}
+        </div>
+      </div>
+      <div className="relative w-full aspect-[10/9] rounded-2xl overflow-hidden" style={{ background: 'repeating-linear-gradient(180deg,#0b1430 0 12.5%,#0d1836 12.5% 25%)' }}>
+        <svg viewBox="0 0 300 270" className="absolute inset-0 w-full h-full" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="rgba(197,206,221,.16)" strokeWidth="2"><rect x="6" y="4" width="288" height="262" /><path d="M110 4 a40 40 0 0 0 80 0" /><rect x="80" y="204" width="140" height="62" /><rect x="118" y="244" width="64" height="22" /></g>
+        </svg>
+        {slots.map((s) => {
+          const pid = bySlot.get(s.slot); const p = pid ? ed.playerById.get(pid) : null
+          return (
+            <button key={s.slot} onClick={() => setSlotPick(s.slot)} className="absolute -translate-x-1/2 -translate-y-1/2 w-[24%] flex flex-col items-center press" style={{ left: `${s.x}%`, top: `${100 - s.y}%` }}>
+              {p ? <Avatar player={p} size={48} ring="rgba(255,255,255,.25)" /> : <span className="w-12 h-12 rounded-full border-2 border-dashed border-white/35 grid place-items-center text-white/70 text-xl">+</span>}
+              <span className="mt-1 max-w-full truncate text-[11px] font-semibold text-white">{p ? p.name : SLOT_ROLE_LABEL[s.role]}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-ghost" onClick={auto}><Wand2 size={16} />Preencher o resto</button>
+        <button className="btn-ghost" onClick={clearAll}>Limpar escalação</button>
+      </div>
+      <Card className="p-3">
+        <p className="text-sm text-white mb-2">Banco ({bench.length})</p>
+        {bench.length === 0 ? <p className="text-xs text-prata/60">Todo o elenco está em campo.</p> : (
+          <div className="flex flex-wrap gap-2">{bench.map(({ p, r }) => <span key={p.id} className="flex items-center gap-1.5 rounded-full bg-midnight border border-line pl-1 pr-2.5 py-1 text-xs text-white"><Avatar player={p} size={22} />{r?.number != null ? `${r.number} · ` : ''}{p.name}</span>)}</div>
+        )}
+        <p className="text-xs text-prata/50 mt-3">Toque numa posição do campo para escolher o jogador. A escalação aparece no site assim que você monta. Quem fica no banco só conta jogo se entrar numa troca.</p>
+      </Card>
+
+      <Sheet open={slotPick != null} onClose={() => setSlotPick(null)} title={slotPick != null ? `${SLOT_ROLE_LABEL[slots.find((s) => s.slot === slotPick)?.role] || 'Posição'} · quem joga aqui?` : ''}>
+        {slotPick != null && (
+          <div className="space-y-3">
+            {bySlot.get(slotPick) && <button className="btn-ghost w-full" onClick={() => clearSlot(slotPick)}>Deixar a posição vazia</button>}
+            <FaceGrid list={roster} onPick={(p) => assign(slotPick, p.id)} />
+            <p className="text-xs text-prata/50">Escolher quem já está em outra posição troca os dois de lugar.</p>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  )
+}
+
+function MotmEditor({ m, ed, live, homeId, awayId }) {
+  const api = useApi(); const toast = useToast()
+  const list = [...rosterOf(ed, homeId, m.id), ...rosterOf(ed, awayId, m.id)]
+    .map((x) => ({ ...x, nota: live.ratings.get(x.p.id)?.value ?? null }))
+    .sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1))
+  const pick = async (pid) => {
+    const { error } = await api.update('matches', { id: m.id }, { motm_player_id: pid === m.motm_player_id ? null : pid })
+    if (error) toast('Erro: ' + error.message, 'erro'); else toast(pid === m.motm_player_id ? 'Craque removido' : 'Craque da partida definido')
+  }
+  return (
+    <Card className="p-3">
+      <p className="text-sm text-white">Craque da partida</p>
+      <p className="text-xs text-prata/60 mb-3">A lista está em ordem de nota. A escolha do craque continua sendo sua.</p>
+      <div className="divide-y divide-line/60">
+        {list.map(({ p, r, nota }) => (
+          <button key={p.id} onClick={() => pick(p.id)} className={`w-full flex items-center gap-3 py-2 px-1 text-left ${m.motm_player_id === p.id ? 'bg-amber-400/10' : ''}`}>
+            <Avatar player={p} size={34} ring={m.motm_player_id === p.id ? '#F5C542' : undefined} />
+            <span className="flex-1 min-w-0 text-sm text-white truncate">{p.name} <span className="text-prata/50 text-xs">· {ed.teamById.get(r.team_id)?.short_name}</span></span>
+            {m.motm_player_id === p.id && <span className="text-[11px] text-amber-300">craque</span>}
+            {nota != null ? <NotaBadge value={nota} /> : <span className="text-xs text-prata/40 w-8 text-center">–</span>}
+          </button>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function NotaEditor() {
+  const { settings } = useData()
+  const api = useApi(); const toast = useToast()
+  const [f, setF] = useState(() => notaConfig(settings))
+  const num = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value === '' ? '' : Number(e.target.value) }))
+  const save = async () => {
+    const clean = { ...f }
+    for (const k of Object.keys(NOTA_PADRAO)) if (k !== 'publica' && (clean[k] === '' || Number.isNaN(Number(clean[k])))) clean[k] = NOTA_PADRAO[k]
+    const { error } = await api.upsert('settings', { key: 'nota', value: clean })
+    if (error) return toast('Erro: ' + error.message, 'erro')
+    setF(clean); toast('Pesos da nota salvos. As notas foram recalculadas.')
+  }
+  return (
+    <Card className="p-4 space-y-4">
+      <div>
+        <p className="text-white font-semibold">Como a nota é calculada</p>
+        <p className="text-xs text-prata/70 mt-1">Todo jogador que entra em campo começa com a nota inicial. Cada lance soma ou tira o valor abaixo, e a nota fica entre o mínimo e o máximo. Mudar um peso recalcula as notas de todos os jogos.</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Nota inicial"><input type="number" step="0.5" inputMode="decimal" value={f.base} onChange={num('base')} /></Field>
+        <Field label="Mínimo"><input type="number" step="0.5" inputMode="decimal" value={f.min} onChange={num('min')} /></Field>
+        <Field label="Máximo"><input type="number" step="0.5" inputMode="decimal" value={f.max} onChange={num('max')} /></Field>
+      </div>
+      <div className="divide-y divide-line/60 rounded-xl border border-line">
+        {NOTA_CAMPOS.map(([k, label]) => (
+          <label key={k} className="flex items-center gap-3 px-3 py-2">
+            <span className="flex-1 text-sm text-white">{label}</span>
+            <input className="w-24 text-right py-1.5" type="number" step="0.05" inputMode="decimal" value={f[k]} onChange={num(k)} />
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" className="w-5 h-5" checked={f.publica !== false} onChange={(e) => setF((x) => ({ ...x, publica: e.target.checked }))} />Mostrar as notas no site</label>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-ghost" onClick={() => setF({ ...NOTA_PADRAO })}>Voltar ao padrão</button>
+        <button className="btn-primary" onClick={save}>Salvar pesos</button>
+      </div>
+    </Card>
   )
 }
 
@@ -301,67 +566,6 @@ function ClockSheet({ m, sec, onClose }) {
   )
 }
 
-function LineupEditor({ m, ed, homeId, awayId }) {
-  const api = useApi(); const toast = useToast()
-  const [side, setSide] = useState(homeId)
-  const list = rosterOf(ed, side, m.id)
-  const mps = ed.matchPlayers.filter((mp) => mp.match_id === m.id && mp.team_id === side)
-  const mpOf = (pid) => mps.find((x) => x.player_id === pid)
-  const toggle = async (pid, r) => {
-    const cur = mpOf(pid)
-    const res = cur ? await api.remove('match_players', { match_id: m.id, player_id: pid })
-      : await api.insert('match_players', { match_id: m.id, player_id: pid, team_id: side, role: r.is_gk ? 'goleiro' : 'reserva' })
-    if (res.error) toast('Erro: ' + res.error.message, 'erro')
-  }
-  const all = async () => {
-    const rows = list.filter((x) => !mpOf(x.p.id)).map((x) => ({ match_id: m.id, player_id: x.p.id, team_id: side, role: x.r.is_gk ? 'goleiro' : 'reserva' }))
-    if (!rows.length) return
-    const { error } = await api.upsert('match_players', rows)
-    if (error) toast('Erro: ' + error.message, 'erro'); else toast('Elenco confirmado no jogo')
-  }
-  const setRole = async (pid, role) => {
-    const { error } = await api.update('match_players', { match_id: m.id, player_id: pid }, { role, x: null, y: null })
-    if (error) toast('Erro: ' + error.message, 'erro')
-  }
-  const move = async (pid, x, y) => { await api.update('match_players', { match_id: m.id, player_id: pid }, { x, y }) }
-  const team = ed.teamById.get(side)
-  const items = mps.map((mp) => ({ player: ed.playerById.get(mp.player_id), role: mp.role, x: mp.x, y: mp.y, number: ed.rosters.find((r) => r.player_id === mp.player_id)?.number })).filter((i) => i.player)
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2">
-        {[homeId, awayId].map((t) => <button key={t} onClick={() => setSide(t)} className={`p-2 rounded-xl border flex items-center gap-2 ${side === t ? 'border-violeta bg-violeta/20' : 'border-line'}`}><Crest team={ed.teamById.get(t)} size={24} /><span className="text-white text-sm truncate">{ed.teamById.get(t)?.name}</span></button>)}
-      </div>
-      <Card className="p-3">
-        <div className="flex items-center justify-between mb-2"><p className="text-sm text-white">Quem jogou</p><button className="text-xs text-violeta" onClick={all}>Marcar todos</button></div>
-        <div className="divide-y divide-line/60">
-          {list.map(({ p, r }) => {
-            const cur = mpOf(p.id)
-            return (
-              <div key={p.id} className="flex items-center gap-2 py-2">
-                <input type="checkbox" className="w-5 h-5 shrink-0" checked={!!cur} onChange={() => toggle(p.id, r)} />
-                <Avatar player={p} size={30} />
-                <span className="flex-1 text-sm text-white truncate">{p.name}</span>
-                {cur && <select className="w-32 py-1.5 text-sm" value={cur.role} onChange={(e) => setRole(p.id, e.target.value)}>{Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
-              </div>
-            )
-          })}
-        </div>
-        <p className="text-xs text-prata/50 mt-2">Só quem está marcado conta "partida disputada" nas estatísticas. Quem fica como goleiro em jogo sem gol sofrido soma no ranking de goleiros.</p>
-      </Card>
-      {items.some((i) => i.role !== 'reserva') && <div><p className="text-sm text-prata/70 mb-2">Arraste no campo para mostrar a formação:</p><Pitch items={items} color={team?.color_primary} editable onMove={move} /></div>}
-    </div>
-  )
-}
-
-function MotmEditor({ m, ed, homeId, awayId }) {
-  const api = useApi(); const toast = useToast()
-  const list = [...rosterOf(ed, homeId, m.id), ...rosterOf(ed, awayId, m.id)]
-  const pick = async (pid) => {
-    const { error } = await api.update('matches', { id: m.id }, { motm_player_id: pid === m.motm_player_id ? null : pid })
-    if (error) toast('Erro: ' + error.message, 'erro'); else toast(pid === m.motm_player_id ? 'Craque removido' : 'Craque da partida definido')
-  }
-  return <Card className="p-3"><p className="text-sm text-white mb-3">Craque da partida</p><PlayerGrid list={list} selected={m.motm_player_id} onPick={pick} /></Card>
-}
 
 function MatchDataEditor({ m, ed, ko, homeId, awayId }) {
   const api = useApi(); const toast = useToast()

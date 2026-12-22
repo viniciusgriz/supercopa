@@ -1,3 +1,4 @@
+import { EV } from '../lib/live'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { MOCK, supabase } from '../lib/supabase'
@@ -548,7 +549,7 @@ export function AuditLog() {
   const pName = useMemo(() => new Map(data.players.map((p) => [p.id, p.name])), [data.players])
   const describe = (r) => {
     const x = r.new_data || r.old_data || {}
-    if (r.table_name === 'events') return `${x.type === 'gol' ? 'Gol' : x.type === 'gol_contra' ? 'Gol contra' : x.type === 'amarelo' ? 'Amarelo' : 'Vermelho'} · ${pName.get(x.player_id) || ''}`
+    if (r.table_name === 'events') return `${EV[x.type]?.label || x.type} · ${pName.get(x.player_id) || ''}`
     if (r.table_name === 'matches' && r.op === 'UPDATE') {
       const ch = Object.keys(r.new_data || {}).filter((k) => k !== 'updated_at' && JSON.stringify(r.new_data[k]) !== JSON.stringify(r.old_data?.[k]))
       return ch.join(', ')
