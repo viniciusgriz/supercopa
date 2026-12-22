@@ -1,0 +1,314 @@
+[
+{
+"team": "Real Madrid",
+"slug": "real-madrid",
+"crest": "rma",
+"players": [
+[
+"Nego Eventos",
+1
+],
+[
+"Taroba",
+0
+],
+[
+"Lorenzo",
+0
+],
+[
+"Lucas Suruagy",
+0
+],
+[
+"Davi Casado",
+0
+],
+[
+"Pietro",
+0
+],
+[
+"Vovô Marcellus",
+0
+],
+[
+"Enrico",
+0
+]
+]
+},
+{
+"team": "Bayern de Munique",
+"slug": "bayern",
+"crest": "bay",
+"players": [
+[
+"Matheus Diniz",
+1
+],
+[
+"Pedro Teixeira",
+0
+],
+[
+"Arthur Antas",
+0
+],
+[
+"Valentin",
+0
+],
+[
+"João Normande",
+0
+],
+[
+"Felipe Buarque",
+0
+],
+[
+"Heitor Griz",
+0
+],
+[
+"Renato",
+0
+]
+]
+},
+{
+"team": "Barcelona",
+"slug": "barcelona",
+"crest": "bar",
+"players": [
+[
+"Felipe Tenório",
+1
+],
+[
+"Griz",
+0
+],
+[
+"Caio Valença",
+0
+],
+[
+"Pedro Jatobá",
+0
+],
+[
+"Arthur Cedrim",
+0
+],
+[
+"Cabeça",
+0
+],
+[
+"Longo",
+0
+],
+[
+"Ely",
+0
+]
+]
+},
+{
+"team": "Manchester United",
+"slug": "manchester-united",
+"crest": null,
+"players": [
+[
+"Goleiro",
+1
+],
+[
+"Márcio Neto",
+0
+],
+[
+"Henrique Suruagy",
+0
+],
+[
+"Felipe Filgueira",
+0
+],
+[
+"Caio Omena",
+0
+],
+[
+"Taser",
+0
+],
+[
+"Ruan Peixoto",
+0
+],
+[
+"Lulinha",
+0
+]
+]
+},
+{
+"team": "Borussia Dortmund",
+"slug": "borussia",
+"crest": "bvb",
+"players": [
+[
+"Cauê Setton",
+1
+],
+[
+"Borella",
+0
+],
+[
+"João Vilela",
+0
+],
+[
+"Luís Pedro",
+0
+],
+[
+"André Duobeatz",
+0
+],
+[
+"Biel Lyra",
+0
+],
+[
+"João Pedrinho",
+0
+],
+[
+"Pedro Farias",
+0
+]
+]
+},
+{
+"team": "Inter de Milão",
+"slug": "inter",
+"crest": "int",
+"players": [
+[
+"Roby Cots",
+1
+],
+[
+"Galego",
+0
+],
+[
+"Arthur Chagas",
+0
+],
+[
+"Kadu Bentes",
+0
+],
+[
+"Digo Casado",
+0
+],
+[
+"Leodino",
+0
+],
+[
+"Fred",
+0
+],
+[
+"Bezão",
+0
+]
+]
+},
+{
+"team": "Liverpool",
+"slug": "liverpool",
+"crest": "liv",
+"players": [
+[
+"Goleiro",
+1
+],
+[
+"Assis",
+0
+],
+[
+"Pedão",
+0
+],
+[
+"Henrique Casado",
+0
+],
+[
+"João Melo",
+0
+],
+[
+"Caio Vasco",
+0
+],
+[
+"Natã Baru",
+0
+],
+[
+"João Ferro",
+0
+]
+]
+},
+{
+"team": "PSG",
+"slug": "psg",
+"crest": "psg",
+"players": [
+[
+"Zebra",
+1
+],
+[
+"Arthur Gatto",
+0
+],
+[
+"Luzin",
+0
+],
+[
+"Sérgio",
+0
+],
+[
+"Pedrin Guimarães",
+0
+],
+[
+"José Victor",
+0
+],
+[
+"Delmiro",
+0
+],
+[
+"Pedro Muricy",
+0
+]
+]
+}
+]
