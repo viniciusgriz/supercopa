@@ -41,8 +41,9 @@ export function PlayerName({ name, acervo, className = '' }) {
   return to ? <Link to={to} className={`hover:underline ${className}`}>{name}</Link> : <span className={className}>{name}</span>
 }
 
-function Initials({ name, size = 36, photo }) {
-  if (photo) return <img src={photo} alt="" className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />
+function Initials({ name, size = 36, photo, player }) {
+  if (player?.photo_url) return <Avatar player={player} size={size} />
+  if (photo) return <img src={photo} alt="" className="rounded-full object-cover shrink-0" style={{ width: size, height: size, objectPosition: '50% 22%' }} />
   return <span className="rounded-full bg-royal border border-white/10 grid place-items-center text-white font-semibold shrink-0" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials(name)}</span>
 }
 
@@ -76,7 +77,7 @@ export function HallStrip() {
         {past.map((e) => (
           <Link key={e.id} to={`/historico/${e.id}`} className="snap-start shrink-0 w-40 rounded-xl overflow-hidden panel">
             <div className="relative h-24">
-              {e.cover_url ? <img src={e.cover_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full bg-white/5" />}
+              {e.cover_url ? <img src={e.cover_url} alt="" className="w-full h-full object-cover" style={{ objectPosition: e.cover_pos || '50% 35%' }} /> : <div className="w-full h-full bg-white/5" />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
               <span className="absolute top-2 left-2 text-[10px] font-bold tracking-widest text-white bg-black/50 rounded px-1.5 py-0.5">{pad(e.number)}</span>
             </div>
@@ -147,7 +148,7 @@ function EditionCard({ e, acervo }) {
   return (
     <Link to={`/historico/${e.id}`} className="press block panel overflow-hidden hover:border-violeta/50">
       <div className="relative aspect-[16/10]">
-        {e.cover_url ? <img src={e.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" /> : <div className="absolute inset-0 bg-white/5" />}
+        {e.cover_url ? <img src={e.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: e.cover_pos || '50% 35%' }} loading="lazy" /> : <div className="absolute inset-0 bg-white/5" />}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
       </div>
       <div className="px-4 pb-4 -mt-5 relative">
@@ -176,7 +177,7 @@ function Rankings({ acervo }) {
   const [all, setAll] = useState(false)
   const cfg = RANKS.find((r) => r[0] === k)
   const note = k === 'T'
-    ? `Elenco campeão completo: ${acervo.titleEds.map(edTitle).join(', ') || 'nenhum ainda'}. ${acervo.titleEdsPartial.length ? `Em ${acervo.titleEdsPartial.map(edTitle).join(', ')}, conta quem marcou ou deu assistência pelo campeão. ` : ''}Para a seleção histórica, vale o total de títulos publicado em julho de 2025.`
+    ? `Elenco campeão completo: ${acervo.titleEds.map(edTitle).join(', ') || 'nenhum ainda'}. ${acervo.titleEdsPartial.length ? `Em ${acervo.titleEdsPartial.map(edTitle).join(', ')}, conta quem marcou ou deu assistência pelo campeão, além dos campeões confirmados pela organização. ` : ''}Para a seleção histórica, vale o total de títulos publicado em julho de 2025.`
     : k === 'mvp' || k === 'art' ? 'Prêmios de melhor jogador e de artilheiro de cada edição.'
       : `Soma completa de ${acervo.complete.map(edTitle).join(', ')}. Das edições 1 a 3 entram os artilheiros, a parcial do 1º dia do Brasileirão e, para quem está na seleção histórica, o total publicado em julho de 2025 menos o que já está detalhado. A edição 2027 entra sozinha conforme os jogos acontecem.`
   return (
@@ -189,7 +190,7 @@ function Rankings({ acervo }) {
         {(all ? list : list.slice(0, 20)).map((r) => (
           <Link key={r.key} to={r.player ? `/jogador/${r.player.id}` : `/acervo/${r.slug}`} className="flex items-center gap-3 px-4 py-2.5 border-b border-line/60 last:border-0 hover:bg-white/[0.03]">
             <span className={`w-6 text-sm font-bold ${r.pos <= 3 ? 'text-ouro2' : 'text-prata/50'}`}>{r.pos}º</span>
-            <Initials name={r.name} size={36} photo={r.selecao?.photo} />
+            <Initials name={r.name} size={36} photo={r.selecao?.photo} player={r.player} />
             <div className="flex-1 min-w-0">
               <p className="text-white font-semibold truncate">{r.name}</p>
               <p className="text-[11px] text-prata/55 truncate">{edsLabel(r)}{k === 'GA' ? ` · ${r.G} G · ${r.A} A` : ''}</p>
@@ -215,7 +216,7 @@ function Directory({ acervo }) {
         {list.length === 0 && <Empty>Ninguém com esse nome no acervo.</Empty>}
         {list.slice(0, 200).map((r) => (
           <Link key={r.key} to={r.player ? `/jogador/${r.player.id}` : `/acervo/${r.slug}`} className="flex items-center gap-3 px-4 py-2.5 border-b border-line/60 last:border-0 hover:bg-white/[0.03]">
-            <Initials name={r.name} size={38} photo={r.selecao?.photo} />
+            <Initials name={r.name} size={38} photo={r.selecao?.photo} player={r.player} />
             <div className="flex-1 min-w-0">
               <p className="text-white font-semibold truncate">{r.name}{r.player && <span className="ml-2 text-[10px] uppercase tracking-wider text-violeta">2027</span>}</p>
               <p className="text-[11px] text-prata/55 truncate">{[r.aka.size ? [...r.aka].slice(0, 2).join(', ') : null, edsLabel(r), r.selecao && 'seleção histórica'].filter(Boolean).join(' · ')}</p>
@@ -271,7 +272,7 @@ function HallSelection({ sel, acervo }) {
           return (
             <Link to={to} key={p.name} className="press panel overflow-hidden">
               <div className="relative aspect-[4/5]">
-                <img src={p.photo} alt={p.name} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+                <img src={p.photo} alt={p.name} className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: '50% 22%' }} loading="lazy" />
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
                 <span className="absolute top-2 left-2 text-[10px] uppercase tracking-widest font-bold bg-black/60 text-white rounded px-1.5 py-0.5">{p.position}</span>
               </div>
@@ -310,7 +311,7 @@ function ListBlock({ title, rows, unit, acervo }) {
           return (
             <li key={n + t} className="flex items-center gap-3 px-4 py-2 border-t border-line/50">
               <span className={`w-6 text-sm font-bold ${pos <= 3 ? 'text-ouro2' : 'text-prata/50'}`}>{pos}º</span>
-              <Initials name={n} size={32} />
+              <Initials name={n} size={32} photo={acervo.byKey.get(norm(acervo.canon(n)))?.selecao?.photo} player={acervo.byKey.get(norm(acervo.canon(n)))?.player} />
               <div className="flex-1 min-w-0"><PlayerName name={n} acervo={acervo} className="text-white font-semibold" />{(t || flag) && <p className="text-[11px] text-prata/55">{[t, flag === 'parcial' && 'parcial do 1º dia'].filter(Boolean).join(' · ')}</p>}</div>
               <span className="text-sm font-bold text-white tabular-nums">{v} {unit(v)}</span>
             </li>
@@ -422,7 +423,7 @@ function ArchiveEdition({ e }) {
     <div className="space-y-4">
       <Link to="/historico" className="text-sm text-prata/70">← Todas as edições</Link>
       <section className="relative overflow-hidden rounded-3xl border border-white/10">
-        {e.cover_url && <img src={e.cover_url} alt="" className="w-full aspect-[4/3] sm:aspect-[16/8] object-cover" />}
+        {e.cover_url && <img src={e.cover_url} alt="" className="w-full aspect-[4/3] sm:aspect-[16/8] object-cover" style={{ objectPosition: e.cover_pos || '50% 35%' }} />}
         <div className="absolute inset-0 bg-gradient-to-t from-[#070b2b] via-[#070b2b]/25 to-transparent" />
         <div className="absolute bottom-0 inset-x-0 p-5">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-violeta">{e.number}ª edição · {a.period}</p>
@@ -451,7 +452,7 @@ function ArchiveEdition({ e }) {
           <h2 className="px-4 pt-4 pb-2 font-semibold text-white flex items-center gap-2"><Award size={17} className="text-violeta" />Premiações da edição</h2>
           {awards.map((w) => (
             <div key={w.label} className="flex items-center gap-3 px-4 py-2.5 border-t border-line/50">
-              <Initials name={w.name} size={36} photo={acervo.byKey.get(norm(acervo.canon(w.name)))?.selecao?.photo} />
+              <Initials name={w.name} size={36} photo={acervo.byKey.get(norm(acervo.canon(w.name)))?.selecao?.photo} player={acervo.byKey.get(norm(acervo.canon(w.name)))?.player} />
               <div className="flex-1 min-w-0"><PlayerName name={w.name} acervo={acervo} className="text-white font-semibold" /><p className="text-xs text-prata/60">{w.label}{w.detail ? ` · ${w.detail}` : ''}</p></div>
             </div>
           ))}
@@ -461,7 +462,7 @@ function ArchiveEdition({ e }) {
       {!a.champion_squad && e.champion_name && (() => {
         const champs = acervo.list.filter((r) => r.eds.get(e.id)?.champion).sort((x, y) => (y.eds.get(e.id).G + y.eds.get(e.id).A) - (x.eds.get(e.id).G + x.eds.get(e.id).A))
         return champs.length > 0 && (
-          <p className="text-sm text-prata/75"><span className="text-prata/50">Campeões com gol ou assistência registrados:</span> {champs.map((r, i) => <span key={r.key}>{i > 0 && ', '}<PlayerName name={r.name} acervo={acervo} className="text-white" /></span>)}</p>
+          <p className="text-sm text-prata/75"><span className="text-prata/50">Campeões identificados:</span> {champs.map((r, i) => <span key={r.key}>{i > 0 && ', '}<PlayerName name={r.name} acervo={acervo} className="text-white" /></span>)}</p>
         )
       })()}
 
@@ -502,9 +503,9 @@ function ArchiveEdition({ e }) {
         <section className="panel p-4">
           <h2 className="font-semibold text-white flex items-center gap-2 mb-3"><Images size={17} className="text-violeta" />Fotos da edição</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {[{ url: e.cover_url, caption: 'Campeão' }, ...a.photos].filter((p) => p.url).map((p) => (
+            {[{ url: e.cover_url, caption: 'Campeão', pos: e.cover_pos }, ...a.photos].filter((p) => p.url).map((p) => (
               <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="relative block rounded-xl overflow-hidden">
-                <img src={p.url} alt={p.caption} className="w-full aspect-square object-cover" loading="lazy" />
+                <img src={p.url} alt={p.caption} className="w-full aspect-square object-cover" style={{ objectPosition: p.pos || '50% 22%' }} loading="lazy" />
                 <span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent text-[11px] text-white px-2 pt-4 pb-1.5">{p.caption}</span>
               </a>
             ))}
@@ -581,7 +582,7 @@ export function Trajetoria({ rec }) {
           </div>
         ) : (
           <Link key={h.e.id} to={h.e.is_current ? '/' : `/historico/${h.e.id}`} className="flex items-center gap-3 px-4 py-3 border-b border-line/50 last:border-0 hover:bg-white/[0.03]">
-            {h.e.cover_url ? <img src={h.e.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" /> : <img src="./logo.png" alt="" className="w-12 h-12 shrink-0" />}
+            {h.e.cover_url ? <img src={h.e.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" style={{ objectPosition: h.e.cover_pos || '50% 35%' }} /> : <img src="./logo.png" alt="" className="w-12 h-12 shrink-0" />}
             <div className="flex-1 min-w-0">
               <p className="text-[11px] uppercase tracking-widest text-prata/55 flex items-center gap-1.5 min-w-0"><span className="truncate">{periodOf(h.e)}{h.team ? ` · ${h.team}` : ''}</span>{h.team && h.e.archive?.crests?.[h.team] && <TeamTag name={h.team} src={h.e.archive.crests[h.team]} size={16} />}</p>
               <p className="text-white font-semibold truncate">{edTitle(h.e)}</p>
@@ -594,7 +595,7 @@ export function Trajetoria({ rec }) {
       </Card>
       {rec.selecao && (
         <Card className="p-4 flex items-center gap-3">
-          <img src={rec.selecao.photo} alt="" className="w-14 h-14 rounded-xl object-cover" />
+          <img src={rec.selecao.photo} alt="" className="w-14 h-14 rounded-xl object-cover" style={{ objectPosition: '50% 22%' }} />
           <div><p className="text-[11px] uppercase tracking-widest text-violeta font-bold">Seleção histórica · {rec.selecao.position}</p>
             <p className="text-white text-sm">{rec.selecao.votes} de {rec.selecao.total} votos ({rec.selecao.pct}%)</p>
             <p className="text-xs text-prata/60">{rec.selecao.lines.join(' · ')}</p></div>
@@ -614,7 +615,7 @@ export function AcervoPlayer() {
     <div className="space-y-5">
       <Link to="/historico?aba=jogadores" className="text-sm text-prata/70">← Jogadores do acervo</Link>
       <section className="panel p-5 flex items-center gap-4">
-        <Initials name={rec.name} size={88} photo={rec.selecao?.photo} />
+        <Initials name={rec.name} size={88} photo={rec.selecao?.photo} player={rec.player} />
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-widest text-violeta font-bold">Acervo da Supercopa</p>
           <h1 className="font-display font-black italic uppercase text-3xl text-white leading-none break-words">{rec.name}</h1>

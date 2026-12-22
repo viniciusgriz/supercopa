@@ -63,6 +63,12 @@ export function buildAcervo({ editions = [], settings = {}, players = [], curren
       const r = get(n); const x = edEntry(r, e); x.champion = true; r.titles.push(e)
       if (!x.team) x.team = e.champion_name
     }
+    // Campeões confirmados um a um (sem o elenco completo).
+    for (const n of a.champions_known || []) {
+      const r = get(n); const x = edEntry(r, e)
+      if (!x.team) x.team = e.champion_name
+      if (!x.champion) { x.champion = true; r.titles.push(e) }
+    }
     // Sem elenco campeão cadastrado: conta o título de quem marcou ou deu assistência pelo campeão.
     if (!a.champion_players?.length && e.champion_name) {
       const ck = norm(e.champion_name)

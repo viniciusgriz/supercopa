@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import { uploadImage } from './api'
+import { parsePhotoPos, photoStyle } from '../components/ui'
 
 const ToastCtx = createContext(() => {})
 export function ToastProvider({ children }) {
@@ -63,6 +64,47 @@ export function ImageField({ label, value, onChange, folder, round, max }) {
           {value && <button type="button" className="text-xs text-red-300 text-left" onClick={() => onChange(null)}>Remover</button>}
         </div>
         <input ref={ref} type="file" accept="image/*" className="hidden" onChange={pick} />
+      </div>
+    </div>
+  )
+}
+
+// Ajuste do enquadramento da foto (arrastar ou usar os controles).
+export function PhotoFramer({ src, value, onChange }) {
+  const { x, y, z } = parsePhotoPos(value)
+  const drag = useRef(null)
+  const put = (nx, ny, nz) => onChange(`${Math.round(Math.min(100, Math.max(0, nx)))} ${Math.round(Math.min(100, Math.max(0, ny)))} ${Math.round(Math.min(2.5, Math.max(1, nz)) * 100) / 100}`)
+  const down = (e) => { drag.current = { px: e.clientX, py: e.clientY, x, y }; e.currentTarget.setPointerCapture(e.pointerId) }
+  const move = (e) => {
+    const d = drag.current; if (!d) return
+    const k = 100 / (112 * z)
+    put(d.x - (e.clientX - d.px) * k, d.y - (e.clientY - d.py) * k, z)
+  }
+  const up = () => { drag.current = null }
+  const range = (label, val, min, max, step, f) => (
+    <label className="block">
+      <span className="flex justify-between text-[11px] text-prata/60 mb-1"><span>{label}</span><span className="tabular-nums">{step < 1 ? `${val.toFixed(2).replace('.', ',')}×` : `${val}%`}</span></span>
+      <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => f(Number(e.target.value))} className="w-full accent-violeta" />
+    </label>
+  )
+  return (
+    <div className="rounded-2xl border border-line bg-midnight/60 p-3">
+      <span className="text-xs text-prata/70 block mb-2">Enquadramento da foto · arraste para centralizar o rosto</span>
+      <div className="flex items-center gap-4">
+        <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          className="w-28 h-28 rounded-full overflow-hidden bg-line shrink-0 touch-none cursor-grab active:cursor-grabbing ring-2 ring-violeta/60">
+          <img src={src} alt="" draggable={false} className="w-full h-full object-cover select-none pointer-events-none" style={photoStyle(value)} />
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <span className="w-10 h-10 rounded-full overflow-hidden bg-line"><img src={src} alt="" className="w-full h-full object-cover" style={photoStyle(value)} /></span>
+          <span className="text-[10px] text-prata/50">nas listas</span>
+        </div>
+      </div>
+      <div className="space-y-2 mt-3">
+        {range('Horizontal', x, 0, 100, 1, (v) => put(v, y, z))}
+        {range('Vertical', y, 0, 100, 1, (v) => put(x, v, z))}
+        {range('Zoom', z, 1, 2.5, 0.05, (v) => put(x, y, v))}
+        <button type="button" className="text-xs text-violeta" onClick={() => onChange('')}>Voltar ao padrão</button>
       </div>
     </div>
   )

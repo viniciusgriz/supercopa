@@ -7,7 +7,7 @@ import { fmtDateTime, fromLocalInput, toLocalInput } from '../lib/format'
 import { Avatar, Card, Crest } from '../components/ui'
 import Pitch from '../components/Pitch'
 import { useApi } from './api'
-import { Confirm, Field, ImageField, Sheet, useToast } from './kit'
+import { Confirm, Field, ImageField, PhotoFramer, Sheet, useToast } from './kit'
 
 function useSave() {
   const toast = useToast()
@@ -106,12 +106,12 @@ export function PlayersEditor() {
 function PlayerSheet({ p, r, ed, onClose }) {
   const api = useApi(); const save = useSave()
   const [ask, setAsk] = useState(false)
-  const [f, setF] = useState({ name: p?.name || '', full_name: p?.full_name || '', photo_url: p?.photo_url || null, foot: p?.foot || '', team_id: r?.team_id || ed.teams[0]?.id, number: r?.number ?? '', position: r?.position || '', is_gk: r?.is_gk || false, is_captain: r?.is_captain || false })
+  const [f, setF] = useState({ name: p?.name || '', full_name: p?.full_name || '', photo_url: p?.photo_url || null, photo_pos: p?.photo_pos || '', foot: p?.foot || '', team_id: r?.team_id || ed.teams[0]?.id, number: r?.number ?? '', position: r?.position || '', is_gk: r?.is_gk || false, is_captain: r?.is_captain || false })
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }))
   const go = async () => {
     if (!f.name.trim()) return
     const pid = p?.id || api.uuid()
-    const prow = { name: f.name.trim(), full_name: f.full_name || null, photo_url: f.photo_url, foot: f.foot || null, position: f.is_gk ? 'goleiro' : (f.position || null) }
+    const prow = { name: f.name.trim(), full_name: f.full_name || null, photo_url: f.photo_url, photo_pos: f.photo_url ? (f.photo_pos || null) : null, foot: f.foot || null, position: f.is_gk ? 'goleiro' : (f.position || null) }
     const res = p ? await api.update('players', { id: pid }, prow) : await api.insert('players', { id: pid, ...prow })
     if (res.error) return save(res)
     const rrow = { team_id: f.team_id, number: f.number === '' ? null : Number(f.number), position: f.is_gk ? 'goleiro' : (f.position || null), is_gk: f.is_gk, is_captain: f.is_captain }
@@ -122,7 +122,8 @@ function PlayerSheet({ p, r, ed, onClose }) {
   return (
     <Sheet open onClose={onClose} title={p ? p.name : 'Novo jogador'}>
       <div className="space-y-3">
-        <ImageField label="Foto (real, de rosto)" value={f.photo_url} onChange={set('photo_url')} folder="jogadores" max={600} round />
+        <ImageField label="Foto (real, de rosto)" value={f.photo_url} onChange={(u) => setF((x) => ({ ...x, photo_url: u, photo_pos: '' }))} folder="jogadores" max={600} round />
+        {f.photo_url && <PhotoFramer src={f.photo_url} value={f.photo_pos} onChange={(v) => setF((x) => ({ ...x, photo_pos: v }))} />}
         <Field label="Nome ou apelido no site"><input value={f.name} onChange={set('name')} /></Field>
         <Field label="Nome completo (opcional)"><input value={f.full_name} onChange={set('full_name')} /></Field>
         <div className="grid grid-cols-2 gap-2">

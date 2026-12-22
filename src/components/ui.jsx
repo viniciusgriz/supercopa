@@ -17,9 +17,86 @@ export function Crest({ team, size = 32, className = '' }) {
   )
 }
 
+// Enquadramento da foto do jogador: "x y zoom" (x e y em %, zoom de 1 a 2,5). Padrão puxado para cima, onde fica o rosto.
+export function parsePhotoPos(pos) {
+  const [a, b, c] = String(pos || '').trim().split(/\s+/).map(Number)
+  return { x: Number.isFinite(a) ? a : 50, y: Number.isFinite(b) ? b : 22, z: Number.isFinite(c) && c >= 1 ? c : 1 }
+}
+export function photoStyle(pos) {
+  const { x, y, z } = parsePhotoPos(pos)
+  return { objectPosition: `${x}% ${y}%`, transformOrigin: `${x}% ${y}%`, transform: z !== 1 ? `scale(${z})` : undefined }
+}
+
+// Foto recortada (PNG com fundo transparente): acha o corpo e foca no rosto, sem precisar de ajuste manual.
+const frameCache = new Map()
+function autoFrame(url) {
+  if (frameCache.has(url)) return frameCache.get(url)
+  const key = `sc-frame2:${url}`
+  let saved = null
+  try { saved = localStorage.getItem(key) } catch { /* sem armazenamento */ }
+  if (saved !== null) { const v = Promise.resolve(saved || null); frameCache.set(url, v); return v }
+  const job = new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const W = img.naturalWidth, H = img.naturalHeight, k = 96 / Math.max(W, H)
+        const w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k))
+        const c = document.createElement('canvas'); c.width = w; c.height = h
+        const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0, w, h)
+        const d = ctx.getImageData(0, 0, w, h).data
+        let clear = 0, x0 = w, x1 = -1, y0 = h, y1 = -1
+        for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+          const a = d[(yy * w + xx) * 4 + 3]
+          if (a < 16) clear++
+          else if (a > 100) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy }
+        }
+        let out = ''
+        if (clear / (w * h) > 0.1 && x1 > x0 && y1 > y0) {
+          const bw = x1 - x0 + 1, bh = y1 - y0 + 1, r = bh / bw
+          // T: altura da janela que mostra cabeça e ombros (corpo inteiro, meio corpo ou só o rosto).
+          const m = Math.min(w, h)
+          const z = Math.min(2.2, Math.max(1, m / (r > 1.8 ? 0.3 * bh : r > 1.25 ? 0.55 * bh : 0.85 * bh)))
+          const T = m / z
+          let sx = 0, n = 0
+          for (let yy = y0; yy < Math.min(y1, y0 + T * 0.5); yy++) for (let xx = x0; xx <= x1; xx++) if (d[(yy * w + xx) * 4 + 3] > 100) { sx += xx; n++ }
+          const cx = n ? sx / n : x0 + bw / 2
+          // A janela visível começa em pos × (tamanho − T): escolhe pos para a cabeça ficar no alto, com folga.
+          const clamp = (v) => Math.min(1, Math.max(0, v))
+          const fx = w - T > 0.5 ? clamp((cx - T / 2) / (w - T)) : 0.5
+          const fy = h - T > 0.5 ? clamp((y0 - 0.08 * T) / (h - T)) : 0.5
+          out = `${Math.round(fx * 100)} ${Math.round(fy * 100)} ${Math.round(z * 100) / 100}`
+        }
+        try { localStorage.setItem(key, out) } catch { /* ignora */ }
+        resolve(out || null)
+      } catch { resolve(null) }
+    }
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+  frameCache.set(url, job)
+  return job
+}
+
+function PlayerPhoto({ player }) {
+  const manual = player.photo_pos
+  const [auto, setAuto] = useState(null)
+  useEffect(() => {
+    if (manual || !/\.png($|\?)/i.test(player.photo_url)) return
+    let live = true
+    autoFrame(player.photo_url).then((v) => { if (live) setAuto(v) })
+    return () => { live = false }
+  }, [player.photo_url, manual])
+  return <img src={player.photo_url} alt={player.name} className="w-full h-full object-cover" style={photoStyle(manual || auto)} loading="lazy" />
+}
+
 export function Avatar({ player, size = 40, ring, className = '' }) {
   const s = { width: size, height: size }
-  if (player?.photo_url) return <img src={player.photo_url} alt={player.name} style={{ ...s, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }} className={`rounded-full object-cover bg-line shrink-0 ${className}`} loading="lazy" />
+  if (player?.photo_url) return (
+    <span style={{ ...s, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }} className={`inline-block rounded-full overflow-hidden bg-line shrink-0 ${className}`}>
+      <PlayerPhoto player={player} />
+    </span>
+  )
   return (
     <div style={{ ...s, fontSize: size * 0.36, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }} className={`rounded-full grid place-items-center bg-gradient-to-br from-royal to-eletrico text-white font-semibold shrink-0 ${className}`}>
       {initials(player?.name || '?')}
