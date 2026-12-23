@@ -1,0 +1,16 @@
+{
+ "casa": {"nome": "Inter de Milão", "sigla": "INT", "cor": "#0A4DA2", "escudo": "../public/escudos/int.png"},
+ "fora": {"nome": "PSG", "sigla": "PSG", "cor": "#004170", "escudo": "../public/escudos/psg.png"},
+ "fase": "Fase de classificação, rodada 3",
+ "minutos": 10,
+ "partes": [
+  {"arquivo": "1tempo.mp4", "periodo": 1, "relogio": -3, "fim": 612},
+  {"arquivo": "2tempo.mp4", "periodo": 2, "relogio": -5, "fim": 610}
+ ],
+ "lances": [
+  {"periodo": 1, "seg": 312, "tipo": "gol", "lado": "casa", "nome": "Jogador A", "assist": "Jogador B", "foco": 1},
+  {"periodo": 2, "seg": 95, "tipo": "gol", "lado": "fora", "nome": "Jogador C", "no_video": 97.5, "foco": 0}
+ ],
+ "apresenta": null,
+ "patrocinadores": []
+}

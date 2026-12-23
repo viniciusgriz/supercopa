@@ -1,0 +1,18 @@
+# Edição dos vídeos dos jogos
+
+`python3 edita.py jogo.json saida/` gera o jogo inteiro (abertura, placar com relógio, aviso de gol, replay em câmera lenta, encerramento) e um corte vertical por gol. Precisa de ffmpeg e Pillow. Modelo em `exemplo.json`.
+
+1. Descobrir em que segundo do arquivo o juiz apita. `relogio` é o segundo do jogo quando o arquivo começa: se o apito foi aos 4 s, `relogio` = -4. Na segunda parte do mesmo tempo, continua de onde a primeira parou.
+2. Pegar os gols do banco (o segundo é o do toque no painel):
+
+```sql
+select m.code, e.period, e.second, e.type, t.name time_do_gol, p.name, a.name assist
+from events e join matches m on m.id=e.match_id join teams t on t.id=e.team_id
+left join players p on p.id=e.player_id left join players a on a.id=e.assist_player_id
+where e.type in ('gol','gol_contra') order by m.sort, e.period, e.second;
+```
+
+3. Conferir cada gol no vídeo e pôr `no_video` (segundo exato no arquivo) e `foco` (0 = esquerda, 1 = direita) para o corte vertical.
+4. Sem painel, os gols podem vir por mensagem: quem fez e o minuto.
+
+O replay entra 5 s depois do gol e cobre a comemoração; o som e o relógio seguem normais.
