@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 LOGO = os.path.join(AQUI, '..', 'public', 'logo.png')
+LINHA = os.path.join(AQUI, 'escudos', 'logo-linha.png')
 NOITE, ROYAL, ELETRICO, VIOLETA, PRATA = (7, 11, 36), (16, 38, 93), (66, 56, 209), (169, 156, 255), (197, 206, 221)
 REACAO = 3.0          # quem lança aperta o botão uns segundos depois da bola entrar
 CARD = 6.0            # quanto o aviso de gol fica na tela
@@ -237,19 +238,38 @@ def cartela(im, seg, saida, tmp, fps):
     im.save(f'{tmp}/cart.png'); run(['-loop', '1', '-framerate', fps, '-t', seg, '-i', f'{tmp}/cart.png', '-f', 'lavfi', '-t', seg, '-i', 'anullsrc=r=48000:cl=stereo', '-vf', f'fade=in:st=0:d=0.4,fade=out:st={seg - .4}:d=0.4,setsar=1', *Q, *A, '-shortest', saida])
 
 
+@lru_cache(None)
+def arquivo(px, peso=800, larg_=62):
+    f = ImageFont.truetype(os.path.join(AQUI, 'fontes', 'Archivo.ttf'), max(6, round(px))); f.set_variation_by_axes([peso, larg_]); return f
+
+
+# Corte vertical único para Reels, TikTok, Shorts e Stories. Tudo o que importa fica entre y=250 e y=1490
+# e à esquerda de x=960: fora dali os aplicativos põem nome, legenda e botões.
+JANELA = (560, 810)
+
+
+def moldura(j, g, placar_):
+    im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0)); d = ImageDraw.Draw(im); t = j[g['lado']]; M = 65; y, h = JANELA
+    fN = arquivo(128); c = figura(j['casa']['escudo'], 104); f = figura(j['fora']['escudo'], 104); pl = f'{placar_[0]} - {placar_[1]}'; w = larg(pl, fN); cy = 320
+    cola(im, c, M + 52, cy); d.text((M + 104 + 30, cy), pl, font=fN, fill='white', anchor='lm'); cola(im, f, M + 104 + 60 + w + 52, cy)
+    lg = figura(LINHA, 250) if os.path.exists(LINHA) else figura(LOGO, 120); im.alpha_composite(lg, (1080 - M - lg.width, cy - lg.height // 2))
+    nome = g.get('nome') or t['nome']; tit = f"{'Gol contra' if g['tipo'] == 'gol_contra' else 'Gol de'} {nome}".upper(); px = 168
+    while larg(tit, arquivo(px)) > 950: px *= .97
+    d.text((M, y - 28), tit, font=arquivo(px), fill='white', anchor='ls')
+    of = j.get('apresenta') or next(iter(j.get('patrocinadores') or []), None); cy = y + h + 76
+    if of:
+        k = arquivo(40, 600, 100); d.text((M, cy), 'Oferecimento', font=k, fill='white', anchor='lm'); p_ = placa(of, 56, 1, 430); im.alpha_composite(p_, (round(M + larg('Oferecimento', k) + 28), round(cy - p_.height / 2)))
+    else: d.text((M, cy), j['fase'], font=arquivo(40, 600, 100), fill='white', anchor='lm')
+    return im
+
+
 def corte(j, p, g, placar_, saida, tmp):
-    """Vertical 1080x1920 para TikTok e Reels: o gol e depois o replay lento."""
-    im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0)); d = ImageDraw.Draw(im); t = j[g['lado']]
-    cola(im, figura(LOGO, 150), 540, 170); tit = 'GOL CONTRA' if g['tipo'] == 'gol_contra' else 'GOL'; nome = (g.get('nome') or t['nome']).upper()
-    for dx, dy, c in ((0, 5, (0, 0, 0, 150)), (0, 0, None)):
-        texto(d, 540 + dx, 310 + dy, tit, fonte(62, 900, True), c or VIOLETA, 'mm'); texto(d, 540 + dx, 395 + dy, nome, ajusta(nome, 960, 96), c or 'white', 'mm')
-    pl, m = cartao(760, 170, 24); e = ImageDraw.Draw(pl); e.rectangle((270, 0, 490, 170), fill=ELETRICO); cola(pl, figura(j['casa']['escudo'], 116), 135, 85); cola(pl, figura(j['fora']['escudo'], 116), 625, 85)
-    texto(e, 380, 85, f'{placar_[0]} - {placar_[1]}', fonte(80), 'white', 'mm'); pl.putalpha(m); im.alpha_composite(pl, (160, 1430))
-    texto(d, 540, 1680, j['fase'], fonte(38, 700), 'white', 'mm'); texto(d, 540, 1740, '@supercoparacha', fonte(34, 600), PRATA, 'mm'); im.save(f'{tmp}/v.png')
+    """Vertical 1080x1920 para Reels, TikTok, Shorts e Stories: o gol e depois o replay lento."""
+    moldura(j, g, placar_).save(f'{tmp}/v.png')
     selo('REPLAY', 1.2).save(f'{tmp}/vs.png'); ini = max(0, g['t'] - 8); n1 = g['t'] + 3.5 - ini; r0 = max(0, g['t'] - ANTES); r1 = g['t'] + DEPOIS - r0; aud = probe(p['arquivo'])['audio']
-    base = "split[x][y];[x]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,scale=270:480,gblur=sigma=14,drawbox=c=0x070B24@0.62:t=fill,scale=1080:1920[bg];[y]scale=-2:810,crop=1080:810:x='(iw-1080)*FOCO':y=0[fg];[bg][fg]overlay=0:520,setsar=1,fps=30"
+    base = "split[x][y];[x]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,scale=270:480,gblur=sigma=14,drawbox=c=0x070B24@0.62:t=fill,scale=1080:1920[bg];[y]scale=-2:810,crop=1080:810:x='(iw-1080)*FOCO':y=0[fg];[bg][fg]overlay=0:560,setsar=1,fps=30"
     base = base.replace('FOCO', f"{g.get('foco', .5):.3f}")
-    fc = f"[0:v]{base}[a];[1:v]setpts=(PTS-STARTPTS)*{LENTO},{base.replace('[x]', '[x2]').replace('[y]', '[y2]').replace('[bg]', '[bg2]').replace('[fg]', '[fg2]')}[r0];[r0][3:v]overlay=x=W-w-30:y=550[r];[a][r]concat=n=2:v=1:a=0[c];[c][2:v]overlay=0:0[v]"
+    fc = f"[0:v]{base}[a];[1:v]setpts=(PTS-STARTPTS)*{LENTO},{base.replace('[x]', '[x2]').replace('[y]', '[y2]').replace('[bg]', '[bg2]').replace('[fg]', '[fg2]')}[r0];[r0][3:v]overlay=x=W-w-30:y=590[r];[a][r]concat=n=2:v=1:a=0[c];[c][2:v]overlay=0:0[v]"
     fc += f";[0:a]apad,atrim=0:{n1 + r1 * LENTO:.3f},afade=out:st={n1:.3f}:d=1[s]" if aud else f';anullsrc=r=48000:cl=stereo,atrim=0:{n1 + r1 * LENTO:.3f}[s]'
     run(['-ss', f'{ini:.3f}', '-t', f'{n1:.3f}', '-i', p['arquivo'], '-ss', f'{r0:.3f}', '-t', f'{r1:.3f}', '-i', p['arquivo'], '-i', f'{tmp}/v.png', '-i', f'{tmp}/vs.png', '-filter_complex', fc, '-map', '[v]', '-map', '[s]', *Q, *A, saida])
 

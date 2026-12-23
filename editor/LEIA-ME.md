@@ -16,3 +16,7 @@ where e.type in ('gol','gol_contra') order by m.sort, e.period, e.second;
 4. Sem painel, os gols podem vir por mensagem: quem fez e o minuto.
 
 O replay entra 5 s depois do gol e cobre a comemoração; o som e o relógio seguem normais.
+
+## Formato dos cortes
+
+Um vídeo vertical só (1080x1920) serve para Reels, TikTok, Shorts e Stories. Placar, nome do gol, vídeo e marca ficam entre y=250 e y=1490, porque fora dali os aplicativos põem nome, legenda e botões. A marca vem de `apresenta` ou, na falta dela, do primeiro item de `patrocinadores`.
