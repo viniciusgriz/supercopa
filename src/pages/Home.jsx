@@ -9,6 +9,7 @@ import { Avatar, Countdown, Crest, Empty, GroupsCard, MatchLine, matchMeta, Pane
 import Pitch from '../components/Pitch'
 import { LiveStream, SponsorWall } from './parts'
 import { HallStrip } from './History'
+import { TVStrip } from './TV'
 
 export default function Home() {
   const { data, settings } = useData()
@@ -88,6 +89,8 @@ export default function Home() {
           <ZoneLegend format={edition.format} />
         </Panel>
       </div>
+
+      <TVStrip />
 
       <div className="grid md:grid-cols-2 gap-4 items-start">
         <GroupsCard teams={teams} groups={groups} />

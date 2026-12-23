@@ -5,6 +5,7 @@ import { useData, useEdition } from '../lib/store'
 import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, roleText, scoreOf } from '../lib/compute'
 import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel, UnderTabs } from '../components/ui'
 import { Trajetoria, useAcervo } from './History'
+import { Fileira, useVideos } from './TV'
 import { edTitle, norm as normKey } from '../lib/acervo'
 import { Select } from '../components/motion'
 import { NotaBadge } from '../components/LiveLineup'
@@ -69,6 +70,7 @@ export function PlayerPage() {
   const [edId, setEdId] = useState(null)
   const [tab, setTab] = useState('resumo')
   const acervo = useAcervo()
+  const tv = useVideos()
   const selected = edId || (editions.find((e) => e.id === current?.id) || editions[0])?.id
   const ed = useEdition(selected)
   const s = ed.stats.find((x) => x.pid === id)
@@ -129,6 +131,7 @@ export function PlayerPage() {
             {roster?.is_gk && <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} />}
           </div>}
           {awards.length > 0 && <div className="flex flex-wrap gap-2">{awards.map((a) => <span key={a.id} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-sm">🏅 {a.name} {data.editions.find((e) => e.id === a.edition_id)?.year}</span>)}</div>}
+          <Fileira list={tv.list.filter((v) => v.player?.id === id)} ed={tv.ed} title="Em vídeo" to="/tv" />
           <Link to={`/comparar?a=${id}`} className="text-sm text-violeta block">Comparar com outro atleta</Link>
           <button onClick={() => setTab('historico')} className="text-sm text-violeta block">Ver histórico na Supercopa</button>
         </section>

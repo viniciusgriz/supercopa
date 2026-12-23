@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Award, BarChart3, BookOpen, CalendarDays, GitBranch, History as HistoryIcon, Home as HomeIcon, Lock, Menu, Newspaper, Search, Share2, Shield, Table2, Users, UsersRound, WifiOff } from 'lucide-react'
+import { Award, BarChart3, BookOpen, CalendarDays, GitBranch, History as HistoryIcon, Home as HomeIcon, Lock, Menu, Newspaper, Search, Share2, Shield, Table2, Tv, Users, UsersRound, WifiOff } from 'lucide-react'
 import { DataProvider, useData } from './lib/store'
 import { Loading } from './components/ui'
 import { Sheet, useSlider } from './components/motion'
@@ -17,6 +17,7 @@ import Awards from './pages/Awards'
 import { History, HistoryEdition, AcervoPlayer } from './pages/History'
 import Regulation from './pages/Regulation'
 import { News, NewsItem } from './pages/News'
+import TV from './pages/TV'
 
 const Placar = lazy(() => import('./pages/Placar'))
 const Admin = lazy(() => import('./admin/Admin'))
@@ -39,7 +40,7 @@ class Seguro extends Component {
 }
 
 const SECTIONS = [
-  ['/', 'Início', HomeIcon], ['/partidas', 'Partidas', CalendarDays], ['/classificacao', 'Classificação', Table2], ['/mata-mata', 'Mata-mata', GitBranch],
+  ['/', 'Início', HomeIcon], ['/partidas', 'Partidas', CalendarDays], ['/tv', 'Supercopa TV', Tv], ['/classificacao', 'Classificação', Table2], ['/mata-mata', 'Mata-mata', GitBranch],
   ['/estatisticas', 'Estatísticas', BarChart3], ['/equipes', 'Equipes', Shield], ['/jogadores', 'Jogadores', Users], ['/comparar', 'Comparar jogadores', UsersRound],
   ['/premiacoes', 'Premiações', Award], ['/historico', 'Hall da fama', HistoryIcon], ['/regulamento', 'Regulamento', BookOpen], ['/noticias', 'Mídias e notícias', Newspaper]
 ]
@@ -187,6 +188,7 @@ function Shell() {
             <Route path="/historico/:id" element={<HistoryEdition />} />
             <Route path="/acervo/:slug" element={<AcervoPlayer />} />
             <Route path="/regulamento" element={<Regulation />} />
+            <Route path="/tv" element={<TV />} />
             <Route path="/noticias" element={<News />} />
             <Route path="/noticia/:id" element={<NewsItem />} />
             <Route path="*" element={<div className="py-20 text-center text-prata">Página não encontrada. <Link className="text-violeta" to="/">Voltar ao início</Link></div>} />

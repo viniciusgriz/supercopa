@@ -8,6 +8,7 @@ import { buildAcervo, edTitle, norm, rankBy } from '../lib/acervo'
 import { Avatar, Card, Crest, Empty, MatchRow, SectionTitle, StandingsTable, Tabs, UnderTabs } from '../components/ui'
 import { AwardList } from './Awards'
 import { CountUp } from '../components/motion'
+import { Fileira, useVideos } from './TV'
 
 const KO = ['Quartas de final', 'Semifinal', 'Final']
 const logText = (l) => {
@@ -417,6 +418,9 @@ function ArchiveMatches({ a, acervo }) {
 
 function ArchiveEdition({ e }) {
   const a = e.archive
+  const { data } = useData()
+  const tv = useVideos()
+  const enviadas = data.media.filter((m) => m.kind === 'foto' && m.edition_number === e.number).sort((x, y) => x.sort - y.sort)
   const acervo = useAcervo()
   const awards = (a.awards || []).filter((x) => x.label !== 'Campeão' && !x.hidden)
   return (
@@ -499,14 +503,16 @@ function ArchiveEdition({ e }) {
         </section>
       )}
 
-      {a.photos?.length > 0 && (
+      <Fileira list={tv.list.filter((v) => v.n === e.number)} ed={tv.ed} title="Vídeos da edição" to={`/tv?edicao=${e.number}`} />
+
+      {(a.photos?.length > 0 || enviadas.length > 0) && (
         <section className="panel p-4">
           <h2 className="font-semibold text-white flex items-center gap-2 mb-3"><Images size={17} className="text-violeta" />Fotos da edição</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {[{ url: e.cover_url, caption: 'Campeão', pos: e.cover_pos }, ...a.photos].filter((p) => p.url).map((p) => (
+            {[{ url: e.cover_url, caption: 'Campeão', pos: e.cover_pos }, ...(a.photos || []), ...enviadas].filter((p) => p.url).map((p) => (
               <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="relative block rounded-xl overflow-hidden">
-                <img src={p.url} alt={p.caption} className="w-full aspect-square object-cover" style={{ objectPosition: p.pos || '50% 22%' }} loading="lazy" />
-                <span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent text-[11px] text-white px-2 pt-4 pb-1.5">{p.caption}</span>
+                <img src={p.url} alt={p.caption || ''} className="w-full aspect-square object-cover" style={{ objectPosition: p.pos || '50% 22%' }} loading="lazy" />
+                {p.caption && <span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent text-[11px] text-white px-2 pt-4 pb-1.5">{p.caption}</span>}
               </a>
             ))}
           </div>

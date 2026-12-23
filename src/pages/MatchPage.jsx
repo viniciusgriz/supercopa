@@ -7,6 +7,7 @@ import { fmtDateTime, youtubeId } from '../lib/format'
 import { Avatar, Card, Crest, Empty, LiveClock, MatchRow, Tabs, TeamName } from '../components/ui'
 import { Bump } from '../components/motion'
 import { LiveStream } from './parts'
+import { Fileira, useVideos } from './TV'
 import { LiveLineup, MatchStats, NotaBadge } from '../components/LiveLineup'
 import { EV, KEY_EVENTS, matchLive, notaConfig } from '../lib/live'
 
@@ -74,6 +75,13 @@ export default function MatchPage() {
       </Card>
 
       {isLive(m) && !m.youtube_url && <LiveStream />}
+      {isLive(m) && m.youtube_url && (
+        <Card className="overflow-hidden">
+          {yt ? <iframe className="block w-full aspect-video" src={`https://www.youtube.com/embed/${yt}`} title="Transmissão" allowFullScreen /> : null}
+          <a href={m.youtube_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 p-4 text-white"><CirclePlay className="text-red-500" />Assistir no YouTube</a>
+        </Card>
+      )}
+      <VideosDaPartida m={m} />
 
       {!motm && top && isLive(m) && (() => {
         const pl = ed.playerById.get(top[0])
@@ -149,17 +157,16 @@ export default function MatchPage() {
             <p className="flex items-center gap-1"><MapPin size={14} className="text-prata/60" /><span className="text-white">{m.venue || ed.edition?.venue || 'Local a definir'}</span></p>
             {m.half_minutes && <p><span className="text-prata/60">Duração:</span> <span className="text-white">2 tempos de {m.half_minutes} min</span></p>}
           </Card>
-          {m.youtube_url && (
-            <Card className="overflow-hidden">
-              {yt ? <iframe className="w-full aspect-video" src={`https://www.youtube.com/embed/${yt}`} title="Transmissão" allowFullScreen /> : null}
-              <a href={m.youtube_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 p-4 text-white"><CirclePlay className="text-red-500" />Assistir no YouTube</a>
-            </Card>
-          )}
           <HeadToHead match={m} home={home} away={away} />
         </div>
       )}
     </div>
   )
+}
+
+function VideosDaPartida({ m }) {
+  const { list, ed } = useVideos()
+  return <Fileira list={list.filter((v) => v.match?.id === m.id && !(isLive(m) && v.id === `m-${m.id}`))} ed={ed} title="Vídeos da partida" to="/tv" />
 }
 
 function HeadToHead({ match, home, away }) {

@@ -4,8 +4,9 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { MOCK, supabase } from '../lib/supabase'
 import { useData, useEdition } from '../lib/store'
 import { ALL_CRITERIA, criteriaLabel, matchOrder, PHASE_LABEL, ROLE_LABEL } from '../lib/compute'
-import { fmtDateTime, fromLocalInput, toLocalInput } from '../lib/format'
-import { Avatar, Card, Crest } from '../components/ui'
+import { fmtDateTime, fromLocalInput, toLocalInput, youtubeId } from '../lib/format'
+import { Avatar, Card, Crest, teamLabel } from '../components/ui'
+import { useVideos } from '../pages/TV'
 import Pitch from '../components/Pitch'
 import { useApi } from './api'
 import { Confirm, Field, ImageField, PhotoFramer, Sheet, useToast } from './kit'
@@ -387,28 +388,80 @@ function NewsSheet({ n, ed, onClose }) {
 }
 
 // ---------------- mídia ----------------
+// As edições antigas vivem no arquivo do site: nelas a mídia é guardada pelo número da edição.
+const ondeMora = (e) => ({ edition_id: e?.is_current ? e.id : null, edition_number: e?.number ?? null })
+const TIPO_VIDEO = [['jogo', 'Jogo completo'], ['melhores', 'Melhores momentos'], ['gol', 'Gol'], ['bastidor', 'Bastidores'], ['video', 'Outro']]
+
 export function MediaEditor() {
   const { data } = useData()
+  const { list: videos } = useVideos()
   const ed = useEdition()
   const api = useApi(); const save = useSave()
   const [editionId, setEditionId] = useState(ed.edition?.id)
-  const [video, setVideo] = useState('')
-  const list = data.media.filter((m) => m.edition_id === editionId).sort((a, b) => a.sort - b.sort)
+  const [edit, setEdit] = useState(null)
+  const e = data.editions.find((x) => x.id === editionId)
+  const daEdicao = data.media.filter((m) => m.edition_id === editionId || (e?.number != null && m.edition_number === e.number)).sort((a, b) => a.sort - b.sort)
+  const fotos = daEdicao.filter((m) => m.kind === 'foto')
+  const vids = videos.filter((v) => v.n === e?.number)
   return (
     <div className="space-y-4">
-      <H>Fotos e vídeos</H>
-      <select value={editionId} onChange={(e) => setEditionId(e.target.value)}>{data.editions.map((e) => <option key={e.id} value={e.id}>{e.subtitle || e.name} {e.year}</option>)}</select>
-      <ImageField label="Adicionar foto" value={null} folder="galeria" max={1600} onChange={(url) => url && save(api.insert('media', { id: api.uuid(), edition_id: editionId, kind: 'foto', url, sort: list.length + 1 }), 'Foto adicionada')} />
-      <div className="flex gap-2"><input placeholder="Link de vídeo (YouTube, Instagram)" value={video} onChange={(e) => setVideo(e.target.value)} /><button className="btn-ghost" disabled={!video} onClick={async () => { await save(api.insert('media', { id: api.uuid(), edition_id: editionId, kind: 'video', url: video, sort: list.length + 1 }), 'Vídeo adicionado'); setVideo('') }}><Plus size={16} /></button></div>
+      <H action={<button className="btn-primary py-2" onClick={() => setEdit({})}><Plus size={16} />Vídeo</button>}>Fotos e vídeos</H>
+      <select aria-label="Edição" value={editionId} onChange={(x) => setEditionId(x.target.value)}>{data.editions.map((x) => <option key={x.id} value={x.id}>{x.subtitle || x.name}</option>)}</select>
+      <Card className="divide-y divide-line/70">
+        {vids.length === 0 && <p className="p-4 text-sm text-prata/70">Nenhum vídeo nesta edição. Toque em Vídeo e cole o link do YouTube: ele aparece na Supercopa TV na hora.</p>}
+        {vids.map((v) => {
+          const m = data.media.find((x) => x.id === v.id)
+          const corpo = <><span className="min-w-0 flex-1"><span className="block text-white truncate">{v.title}</span><span className="block text-xs text-prata/60 truncate">{TIPO_VIDEO.find(([k]) => k === v.kind)?.[1]}{m ? '' : ', pelo link da partida'}</span></span></>
+          return m ? <button key={v.id} onClick={() => setEdit(m)} className="w-full text-left px-4 py-3 flex items-center gap-3">{corpo}</button> : <div key={v.id} className="px-4 py-3 flex items-center gap-3">{corpo}</div>
+        })}
+      </Card>
+      <ImageField label="Adicionar foto" value={null} folder="galeria" max={1600} onChange={(url) => url && save(api.insert('media', { id: api.uuid(), ...ondeMora(e), kind: 'foto', url, sort: fotos.length + 1 }), 'Foto adicionada')} />
       <div className="grid grid-cols-3 gap-2">
-        {list.map((m) => (
+        {fotos.map((m) => (
           <div key={m.id} className="relative">
-            {m.kind === 'foto' ? <img src={m.url} alt="" className="w-full aspect-square object-cover rounded-xl" /> : <div className="aspect-square rounded-xl bg-card border border-line grid place-items-center text-xs p-2 text-center">▶ vídeo</div>}
-            <button className="absolute top-1 right-1 bg-black/70 rounded-full p-1.5" onClick={() => save(api.remove('media', { id: m.id }), 'Removido')}><Trash2 size={14} className="text-white" /></button>
+            <img src={m.url} alt="" className="w-full aspect-square object-cover rounded-xl" />
+            <button aria-label="Apagar foto" className="absolute top-1 right-1 bg-black/70 rounded-full p-1.5" onClick={() => save(api.remove('media', { id: m.id }), 'Removido')}><Trash2 size={14} className="text-white" /></button>
           </div>
         ))}
       </div>
+      {edit && <VideoSheet v={edit} edicao={e} ed={ed} onClose={() => setEdit(null)} />}
     </div>
+  )
+}
+
+function VideoSheet({ v, edicao, ed, onClose }) {
+  const api = useApi(); const save = useSave()
+  const [f, setF] = useState({ url: '', kind: 'jogo', caption: '', match_id: '', player_id: '', ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x ?? ''])) })
+  const [apagar, setApagar] = useState(false)
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
+  const url = f.url.trim(), yt = youtubeId(url), atual = !!edicao?.is_current
+  const nome = (t) => teamLabel(ed.teamById.get(t))
+  const jogos = [...ed.matches].sort(matchOrder)
+  const m = jogos.find((x) => x.id === f.match_id)
+  const atletas = ed.rosters.filter((r) => !m?.home_team_id || r.team_id === m.home_team_id || r.team_id === m.away_team_id)
+    .map((r) => ({ id: r.player_id, nome: ed.playerById.get(r.player_id)?.name || '', time: nome(r.team_id) })).filter((x) => x.nome).sort((a, b) => a.nome.localeCompare(b.nome))
+  const go = async () => {
+    const row = { ...ondeMora(edicao), url, kind: f.kind, caption: f.caption.trim() || null, match_id: atual ? f.match_id || null : null, player_id: atual ? f.player_id || null : null }
+    const ok = await save(v.id ? api.update('media', { id: v.id }, row) : api.insert('media', { id: api.uuid(), sort: 0, created_at: new Date().toISOString(), ...row }), v.id ? 'Vídeo salvo' : 'Vídeo na Supercopa TV')
+    if (ok) onClose()
+  }
+  return (
+    <Sheet open onClose={onClose} title={v.id ? 'Editar vídeo' : 'Novo vídeo'}>
+      <div className="space-y-3">
+        <Field label="Link do vídeo"><input inputMode="url" autoCapitalize="off" value={f.url} onChange={set('url')} placeholder="https://youtube.com/..." /></Field>
+        {url && (yt ? <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="Capa do vídeo" className="w-full aspect-video object-cover rounded-xl" /> : <p className="text-sm text-amber-300">{/^https?:\/\//.test(url) ? 'Esse link abre fora do site. Para tocar dentro da Supercopa TV, use o link do YouTube.' : 'Cole o link inteiro, começando com https.'}</p>)}
+        <div>
+          <span className="text-xs text-prata/70 block mb-1.5">Tipo</span>
+          <div className="flex flex-wrap gap-2">{TIPO_VIDEO.map(([k, l]) => <button key={k} type="button" aria-pressed={f.kind === k} onClick={() => set('kind')(k)} className={`px-3.5 py-2 rounded-full text-sm border ${f.kind === k ? 'bg-eletrico border-eletrico text-white' : 'border-line text-prata/80'}`}>{l}</button>)}</div>
+        </div>
+        {atual && <Field label="Partida"><select value={f.match_id} onChange={set('match_id')}><option value="">Nenhuma</option>{jogos.map((x) => <option key={x.id} value={x.id}>{x.home_team_id && x.away_team_id ? `${nome(x.home_team_id)} x ${nome(x.away_team_id)}` : `${PHASE_LABEL[x.phase]} ${x.code || ''}`}, {fmtDateTime(x.scheduled_at)}</option>)}</select></Field>}
+        {atual && <Field label={f.kind === 'gol' ? 'Quem fez o gol' : 'Jogador em destaque (opcional)'}><select value={f.player_id} onChange={set('player_id')}><option value="">Nenhum</option>{atletas.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.time})</option>)}</select></Field>}
+        <Field label={atual ? 'Título (se deixar vazio, o site monta sozinho)' : 'Título'}><input value={f.caption} onChange={set('caption')} /></Field>
+        <button className="btn-primary w-full" disabled={!/^https?:\/\//.test(url)} onClick={go}>Salvar</button>
+        {v.id && <button className="btn-ghost w-full text-red-300" onClick={() => setApagar(true)}>Apagar</button>}
+      </div>
+      <Confirm open={apagar} danger yes="Apagar" text="Tirar este vídeo da Supercopa TV? No YouTube ele continua." onNo={() => setApagar(false)} onYes={async () => { if (await save(api.remove('media', { id: v.id }), 'Apagado')) onClose() }} />
+    </Sheet>
   )
 }
 

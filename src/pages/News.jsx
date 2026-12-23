@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { Tv } from 'lucide-react'
 import { useData } from '../lib/store'
 import { fmtDate, youtubeId } from '../lib/format'
 import { Card, Empty, PageTitle, SectionTitle } from '../components/ui'
@@ -7,11 +8,12 @@ import { RichText } from './parts'
 export function News() {
   const { data, current } = useData()
   const list = data.news.filter((n) => n.published).sort((a, b) => (b.pinned - a.pinned) || b.published_at.localeCompare(a.published_at))
-  const media = data.media.filter((m) => m.edition_id === current?.id).sort((a, b) => a.sort - b.sort)
+  const media = data.media.filter((m) => m.kind === 'foto' && m.edition_id === current?.id).sort((a, b) => a.sort - b.sort)
   return (
     <div className="space-y-8">
       <div>
         <PageTitle>Mídias e notícias</PageTitle>
+        <Link to="/tv" className="press flex items-center gap-3 bg-card border border-line rounded-2xl p-4 mb-3 hover:border-violeta text-white font-semibold"><Tv size={20} className="text-violeta" />Ver os vídeos na Supercopa TV</Link>
         {list.length === 0 && <Empty>Nenhuma notícia publicada ainda.</Empty>}
         <div className="grid sm:grid-cols-2 gap-3">
           {list.map((n) => (
@@ -26,9 +28,9 @@ export function News() {
         <section>
           <SectionTitle>Galeria da edição</SectionTitle>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {media.map((m) => m.kind === 'foto'
-              ? <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.caption || ''} className="w-full aspect-square object-cover rounded-xl" loading="lazy" /></a>
-              : <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="aspect-square rounded-xl bg-card border border-line grid place-items-center text-sm text-white p-3 text-center">▶ {m.caption || 'Vídeo'}</a>)}
+            {media.map((m) => (
+              <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.caption || ''} className="w-full aspect-square object-cover rounded-xl" loading="lazy" /></a>
+            ))}
           </div>
         </section>
       )}
