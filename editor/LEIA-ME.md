@@ -20,3 +20,9 @@ O replay entra 5 s depois do gol e cobre a comemoração; o som e o relógio seg
 ## Formato dos cortes
 
 Um vídeo vertical só (1080x1920) serve para Reels, TikTok, Shorts e Stories. Placar, nome do gol, vídeo e marca ficam entre y=250 e y=1490, porque fora dali os aplicativos põem nome, legenda e botões. A marca vem de `apresenta` ou, na falta dela, do primeiro item de `patrocinadores`.
+
+## Celulares
+
+- Vídeo de iPhone vem em HDR; o editor converte a cor sozinho (sem isso a imagem sai lavada). Deixa a edição bem mais lenta no jogo inteiro.
+- Vídeo a 30 quadros por segundo (caso do Samsung que grava os jogos) ganha quadros intermediários só no replay, para a câmera lenta não engasgar.
+- Vídeo em pé é aceito no corte, mas perde as laterais do campo. No jogo inteiro fica com barras pretas. Gravar sempre com o celular deitado.

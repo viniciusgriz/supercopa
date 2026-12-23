@@ -43,7 +43,14 @@ def probe(f):
     w, h = v['width'], v['height']
     rot = next((abs(int(x.get('rotation', 0))) for x in v.get('side_data_list', []) if 'rotation' in x), 0)
     if rot in (90, 270): w, h = h, w
-    return dict(w=w, h=h, fps=n / d if d else 30, dur=float(j['format']['duration']), audio=any(s['codec_type'] == 'audio' for s in j['streams']))
+    return dict(w=w, h=h, hdr=v.get('color_transfer') in ('arib-std-b67', 'smpte2084'), fps=n / d if d else 30, dur=float(j['format']['duration']), audio=any(s['codec_type'] == 'audio' for s in j['streams']))
+
+
+def trata(v, lento=False):
+    """Filtros de entrada conforme o celular: iPhone em HDR sai lavado sem converter a cor; e quem grava a 30 quadros
+    precisa de quadros intermediários para a câmera lenta não engasgar."""
+    f = 'zscale=t=linear:npl=203,format=gbrpf32le,tonemap=mobius:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p,' if v['hdr'] else ''
+    return f + ('minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1,' if lento and v['fps'] < 45 else '')
 
 
 @lru_cache(None)
@@ -200,14 +207,15 @@ def parte(j, p, gols, antes, saida, tmp, W, H, fps):
     open(f'{tmp}/pl.txt', 'w').write('\n'.join(lst) + '\n')
     lg = figura(LOGO, round(112 * s)); lg.save(f'{tmp}/logo.png'); selo('REPLAY', s).save(f'{tmp}/selo.png'); faixa(W, H).save(f'{tmp}/faixa.png')
     ent = ['-i', p['arquivo'], '-f', 'concat', '-safe', '0', '-i', f'{tmp}/pl.txt', '-i', f'{tmp}/logo.png']; n = 3
-    norma = f'scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:-1:-1,setsar=1,fps={fps}'
+    escala = f'scale={W}:{H}:force_original_aspect_ratio=decrease,'; fecha = f'pad={W}:{H}:-1:-1,setsar=1,fps={fps}'
+    norma = escala + trata(v) + fecha
     g_ = [f'[0:v]{norma}[b]']; cur = 'b'; faixas = []
     for i, g in enumerate(gols):
         prox = gols[i + 1]['t'] if i + 1 < len(gols) else 1e9; ini = max(0, g['t'] - ANTES); jan = g['t'] + DEPOIS - ini
         a = g['t'] + ESPERA; b = a + jan * LENTO; g['replay'] = (a, b) if b + .5 < min(dur, prox - 1) else None
         if not g['replay']: continue
         ent += ['-ss', f'{ini:.3f}', '-t', f'{jan:.3f}', '-i', p['arquivo']]
-        g_.append(f"[{n}:v]{norma.replace(f'fps={fps}', f'setpts=(PTS-STARTPTS)*{LENTO}+{a:.3f}/TB,fps={fps}')}[r{i}]"); g_.append(f"[{cur}][r{i}]overlay=eof_action=pass:enable='between(t,{a:.3f},{b:.3f})'[c{i}]"); cur = f'c{i}'; n += 1
+        g_.append(f"[{n}:v]{escala}{trata(v, True)}setpts=(PTS-STARTPTS)*{LENTO}+{a:.3f}/TB,{fecha}[r{i}]"); g_.append(f"[{cur}][r{i}]overlay=eof_action=pass:enable='between(t,{a:.3f},{b:.3f})'[c{i}]"); cur = f'c{i}'; n += 1
         faixas += [a, b]
     M = round(44 * s); sb = round(14 * s); sel = [g['replay'] for g in gols if g['replay']]
     if sel:
@@ -266,10 +274,11 @@ def moldura(j, g, placar_):
 def corte(j, p, g, placar_, saida, tmp):
     """Vertical 1080x1920 para Reels, TikTok, Shorts e Stories: o gol e depois o replay lento."""
     moldura(j, g, placar_).save(f'{tmp}/v.png')
-    selo('REPLAY', 1.2).save(f'{tmp}/vs.png'); ini = max(0, g['t'] - 8); n1 = g['t'] + 3.5 - ini; r0 = max(0, g['t'] - ANTES); r1 = g['t'] + DEPOIS - r0; aud = probe(p['arquivo'])['audio']
-    base = "split[x][y];[x]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,scale=270:480,gblur=sigma=14,drawbox=c=0x070B24@0.62:t=fill,scale=1080:1920[bg];[y]scale=-2:810,crop=1080:810:x='(iw-1080)*FOCO':y=0[fg];[bg][fg]overlay=0:560,setsar=1,fps=30"
+    selo('REPLAY', 1.2).save(f'{tmp}/vs.png'); ini = max(0, g['t'] - 8); n1 = g['t'] + 3.5 - ini; r0 = max(0, g['t'] - ANTES); r1 = g['t'] + DEPOIS - r0; v = probe(p['arquivo']); aud = v['audio']
+    base = "split[x][y];[x]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,scale=270:480,gblur=sigma=14,drawbox=c=0x070B24@0.62:t=fill,scale=1080:1920[bg];[y]scale=1080:810:force_original_aspect_ratio=increase,crop=1080:810:x='(iw-1080)*FOCO':y='(ih-810)/2'[fg];[bg][fg]overlay=0:560,setsar=1,fps=30"
     base = base.replace('FOCO', f"{g.get('foco', .5):.3f}")
-    fc = f"[0:v]{base}[a];[1:v]setpts=(PTS-STARTPTS)*{LENTO},{base.replace('[x]', '[x2]').replace('[y]', '[y2]').replace('[bg]', '[bg2]').replace('[fg]', '[fg2]')}[r0];[r0][3:v]overlay=x=W-w-30:y=590[r];[a][r]concat=n=2:v=1:a=0[c];[c][2:v]overlay=0:0[v]"
+    alt = 'scale=-2:1080,' if v['h'] > 1080 and v['w'] > v['h'] else ''
+    fc = f"[0:v]{alt}{trata(v)}{base}[a];[1:v]{alt}{trata(v, True)}setpts=(PTS-STARTPTS)*{LENTO},{base.replace('[x]', '[x2]').replace('[y]', '[y2]').replace('[bg]', '[bg2]').replace('[fg]', '[fg2]')}[r0];[r0][3:v]overlay=x=W-w-30:y=590[r];[a][r]concat=n=2:v=1:a=0[c];[c][2:v]overlay=0:0[v]"
     fc += f";[0:a]apad,atrim=0:{n1 + r1 * LENTO:.3f},afade=out:st={n1:.3f}:d=1[s]" if aud else f';anullsrc=r=48000:cl=stereo,atrim=0:{n1 + r1 * LENTO:.3f}[s]'
     run(['-ss', f'{ini:.3f}', '-t', f'{n1:.3f}', '-i', p['arquivo'], '-ss', f'{r0:.3f}', '-t', f'{r1:.3f}', '-i', p['arquivo'], '-i', f'{tmp}/v.png', '-i', f'{tmp}/vs.png', '-filter_complex', fc, '-map', '[v]', '-map', '[s]', *Q, *A, saida])
 
