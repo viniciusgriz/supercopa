@@ -591,7 +591,7 @@ function MatchDataEditor({ m, ed, ko, homeId, awayId }) {
         {!ko && <Field label="Rodada"><input type="number" min="1" value={f.round} onChange={set('round')} /></Field>}
       </div>
       <Field label="Local (se diferente do padrão)"><input value={f.venue} onChange={set('venue')} placeholder={ed.edition?.venue || ''} /></Field>
-      <Field label="Link do YouTube (transmissão ou melhores momentos)"><input value={f.youtube_url} onChange={set('youtube_url')} placeholder="https://youtube.com/..." /></Field>
+      <Field label="Link do jogo completo no YouTube"><input value={f.youtube_url} onChange={set('youtube_url')} placeholder="https://youtube.com/..." /></Field>
       {ko && (
         <div className="grid grid-cols-2 gap-2">
           <Field label={`Pênaltis ${ed.teamById.get(homeId)?.short_name || 'casa'}`}><input type="number" min="0" value={f.pen_home} onChange={set('pen_home')} /></Field>

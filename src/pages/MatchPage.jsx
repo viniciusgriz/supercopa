@@ -82,6 +82,9 @@ export default function MatchPage() {
         </Card>
       )}
       <VideosDaPartida m={m} />
+      {!isLive(m) && m.youtube_url && (
+        <a href={m.youtube_url} target="_blank" rel="noreferrer" className="press flex items-center gap-3 bg-card border border-line rounded-2xl p-4 hover:border-violeta text-white font-semibold"><CirclePlay size={22} className="text-red-500 shrink-0" />Ver o jogo completo no YouTube</a>
+      )}
 
       {!motm && top && isLive(m) && (() => {
         const pl = ed.playerById.get(top[0])
@@ -166,7 +169,7 @@ export default function MatchPage() {
 
 function VideosDaPartida({ m }) {
   const { list, ed } = useVideos()
-  return <Fileira list={list.filter((v) => v.match?.id === m.id && !(isLive(m) && v.id === `m-${m.id}`))} ed={ed} title="Vídeos da partida" to="/tv" />
+  return <Fileira list={list.filter((v) => v.match?.id === m.id)} ed={ed} title="Vídeos da partida" to="/tv" />
 }
 
 function HeadToHead({ match, home, away }) {

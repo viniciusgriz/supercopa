@@ -390,7 +390,7 @@ function NewsSheet({ n, ed, onClose }) {
 // ---------------- mídia ----------------
 // As edições antigas vivem no arquivo do site: nelas a mídia é guardada pelo número da edição.
 const ondeMora = (e) => ({ edition_id: e?.is_current ? e.id : null, edition_number: e?.number ?? null })
-const TIPO_VIDEO = [['jogo', 'Jogo completo'], ['melhores', 'Melhores momentos'], ['gol', 'Gol'], ['bastidor', 'Bastidores'], ['video', 'Outro']]
+const TIPO_VIDEO = [['melhores', 'Melhores momentos'], ['gol', 'Gol'], ['bastidor', 'Bastidores'], ['video', 'Outro']]
 
 export function MediaEditor() {
   const { data } = useData()
@@ -408,11 +408,11 @@ export function MediaEditor() {
       <H action={<button className="btn-primary py-2" onClick={() => setEdit({})}><Plus size={16} />Vídeo</button>}>Fotos e vídeos</H>
       <select aria-label="Edição" value={editionId} onChange={(x) => setEditionId(x.target.value)}>{data.editions.map((x) => <option key={x.id} value={x.id}>{x.subtitle || x.name}</option>)}</select>
       <Card className="divide-y divide-line/70">
-        {vids.length === 0 && <p className="p-4 text-sm text-prata/70">Nenhum vídeo nesta edição. Toque em Vídeo e cole o link do YouTube: ele aparece na Supercopa TV na hora.</p>}
+        {vids.length === 0 && <p className="p-4 text-sm text-prata/70">Nenhum vídeo nesta edição. Toque em Vídeo e cole o link do YouTube: ele aparece na Supercopa TV na hora. O link do jogo completo vai na própria partida, em Jogos.</p>}
         {vids.map((v) => {
           const m = data.media.find((x) => x.id === v.id)
-          const corpo = <><span className="min-w-0 flex-1"><span className="block text-white truncate">{v.title}</span><span className="block text-xs text-prata/60 truncate">{TIPO_VIDEO.find(([k]) => k === v.kind)?.[1]}{m ? '' : ', pelo link da partida'}</span></span></>
-          return m ? <button key={v.id} onClick={() => setEdit(m)} className="w-full text-left px-4 py-3 flex items-center gap-3">{corpo}</button> : <div key={v.id} className="px-4 py-3 flex items-center gap-3">{corpo}</div>
+          const corpo = <><span className="min-w-0 flex-1"><span className="block text-white truncate">{v.title}</span><span className="block text-xs text-prata/60 truncate">{TIPO_VIDEO.find(([k]) => k === v.kind)?.[1]}</span></span></>
+          return <button key={v.id} onClick={() => setEdit(m)} className="w-full text-left px-4 py-3 flex items-center gap-3">{corpo}</button>
         })}
       </Card>
       <ImageField label="Adicionar foto" value={null} folder="galeria" max={1600} onChange={(url) => url && save(api.insert('media', { id: api.uuid(), ...ondeMora(e), kind: 'foto', url, sort: fotos.length + 1 }), 'Foto adicionada')} />
@@ -431,7 +431,7 @@ export function MediaEditor() {
 
 function VideoSheet({ v, edicao, ed, onClose }) {
   const api = useApi(); const save = useSave()
-  const [f, setF] = useState({ url: '', kind: 'jogo', caption: '', match_id: '', player_id: '', ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x ?? ''])) })
+  const [f, setF] = useState({ url: '', kind: 'melhores', caption: '', match_id: '', player_id: '', ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x ?? ''])) })
   const [apagar, setApagar] = useState(false)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
   const url = f.url.trim(), yt = youtubeId(url), atual = !!edicao?.is_current
