@@ -1,5 +1,11 @@
 # Edição dos vídeos dos jogos
 
+## Melhores momentos (o que vai para a Supercopa TV)
+
+`python3 edita.py momentos.json saida/`, com `trechos` no lugar de `partes` (modelo em `exemplo-momentos.json`). Sai um vídeo deitado do jogo (abertura, lances com placar, aviso de gol, replay lento, placar final) e um corte vertical por gol. Cada trecho é um arquivo curto: uns 10 segundos antes do lance e uns 10 depois. O jogo completo não passa pelo editor: vai direto para o YouTube.
+
+## Jogo inteiro com placar (se um dia precisar)
+
 `python3 edita.py jogo.json saida/` gera o jogo inteiro (abertura, placar com relógio, aviso de gol, replay em câmera lenta, encerramento) e um corte vertical por gol. Precisa de ffmpeg e Pillow. Modelo em `exemplo.json`.
 
 1. Descobrir em que segundo do arquivo o juiz apita. `relogio` é o segundo do jogo quando o arquivo começa: se o apito foi aos 4 s, `relogio` = -4. Na segunda parte do mesmo tempo, continua de onde a primeira parou.

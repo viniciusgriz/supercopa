@@ -1,0 +1,49 @@
+{
+ "casa": {
+  "nome": "Inter de Milão",
+  "sigla": "INT",
+  "cor": "#0A4DA2",
+  "escudo": "../public/escudos/int.png"
+ },
+ "fora": {
+  "nome": "PSG",
+  "sigla": "PSG",
+  "cor": "#004170",
+  "escudo": "../public/escudos/psg.png"
+ },
+ "fase": "Fase de classificação, rodada 3",
+ "minutos": 10,
+ "apresenta": null,
+ "patrocinadores": [],
+ "trechos": [
+  {
+   "arquivo": "gol1.mp4",
+   "periodo": 1,
+   "seg": 252,
+   "no_video": 14.2,
+   "gol": {
+    "lado": "casa",
+    "nome": "Nome",
+    "assist": "Nome",
+    "foco": 0.8
+   }
+  },
+  {
+   "arquivo": "defesa.mp4",
+   "periodo": 2,
+   "seg": 95,
+   "no_video": 10
+  },
+  {
+   "arquivo": "gol2.mp4",
+   "periodo": 2,
+   "seg": 430,
+   "no_video": 12.5,
+   "gol": {
+    "lado": "fora",
+    "nome": "Nome",
+    "foco": 0.2
+   }
+  }
+ ]
+}
