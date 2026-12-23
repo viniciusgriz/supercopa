@@ -1,4 +1,6 @@
+import { CirclePlay } from 'lucide-react'
 import { useData } from '../lib/store'
+import { youtubeId } from '../lib/format'
 import { SectionTitle } from '../components/ui'
 
 const TIER = { ultimate: 'Naming rights', master: 'Patrocínio master', gold: 'Gold', silver: 'Silver', bronze: 'Bronze', partner: 'Parceiros oficiais' }
@@ -32,6 +34,20 @@ export function SponsorWall({ editionId, title = 'Patrocinadores oficiais' }) {
           )
         })}
       </div>
+    </section>
+  )
+}
+
+// Transmissão do campeonato: ligada e desligada no painel (Edição > Transmissão ao vivo)
+export function LiveStream() {
+  const { settings } = useData()
+  const t = settings.transmissao
+  if (!t?.on || !t.url) return null
+  const yt = youtubeId(t.url)
+  return (
+    <section className="panel live-card overflow-hidden">
+      {yt && <iframe className="w-full aspect-video block" src={`https://www.youtube.com/embed/${yt}`} title="Transmissão ao vivo da Supercopa" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
+      <a href={t.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-3.5 text-white font-semibold"><CirclePlay size={20} className="text-red-500" />{yt ? 'Abrir a transmissão no aplicativo' : 'Assistir à transmissão ao vivo'}</a>
     </section>
   )
 }

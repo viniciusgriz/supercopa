@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useData, useEdition } from '../lib/store'
-import { isDone, isLive, matchOrder, ranking, teamForm } from '../lib/compute'
+import { isDone, isLive, matchOrder, ranking, roleText, teamForm } from '../lib/compute'
 import { contrastText } from '../lib/format'
 import { Avatar, Card, Crest, Empty, FormBadges, MatchLine, matchMeta, PageTitle, SectionTitle, StatTile, teamLabel, UnderTabs } from '../components/ui'
 
 export function Teams() {
-  const { teams, table } = useEdition()
+  const { teams, table, matches, rosters } = useEdition()
+  const started = matches.some((m) => isLive(m) || isDone(m))
   return (
     <div>
       <PageTitle>Equipes</PageTitle>
@@ -18,7 +19,7 @@ export function Teams() {
               style={{ background: `linear-gradient(160deg, ${t.color_primary}55, #0E1534 65%)` }}>
               <Crest team={t} size={64} />
               <span className="text-white font-semibold leading-tight">{t.name}</span>
-              <span className="text-xs text-prata/70">{row?.pos}º · {row?.Pts} pts{t.group_label ? ` · Grupo ${t.group_label}` : ''}</span>
+              <span className="text-xs text-prata/70">{started ? `${row?.pos}º · ${row?.Pts} pts` : `${rosters.filter((r) => r.team_id === t.id).length} atletas`}{t.group_label ? ` · Grupo ${t.group_label}` : ''}</span>
             </Link>
           )
         })}
@@ -73,7 +74,7 @@ export function TeamPage() {
                 <Avatar player={p} size={42} />
                 <div className="flex-1 min-w-0">
                   <p className="text-white font-semibold truncate flex items-center gap-1.5">{p.name}{r.is_captain && <span className="text-[10px] font-black bg-amber-300 text-midnight rounded px-1 leading-4">C</span>}</p>
-                  <p className="text-xs text-prata/60 flex items-center gap-1.5"><Crest team={team} size={13} />{teamLabel(team)} · {r.is_gk ? 'Goleiro' : 'Linha'}</p>
+                  <p className="text-xs text-prata/60 flex items-center gap-1.5"><Crest team={team} size={13} />{teamLabel(team)} · {roleText(r)}</p>
                 </div>
                 {r.number != null && <span className="font-display font-black text-xl text-prata/40">{r.number}</span>}
               </Link>

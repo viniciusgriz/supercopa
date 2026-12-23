@@ -420,6 +420,8 @@ export function EditionEditor() {
   const e = ed.edition
   const [f, setF] = useState(null)
   const [social, setSocial] = useState(settings.social || { instagram: '', youtube: '', tiktok: '' })
+  const [tv, setTv] = useState(settings.transmissao || { on: false, url: '' })
+  const salvaTv = (v) => { setTv(v); return save(api.upsert('settings', { key: 'transmissao', value: v }), v.on ? 'Transmissão no ar no site' : 'Transmissão fora do site') }
   useEffect(() => { if (e && !f) setF({ ...e, starts: toLocalInput(e.starts_at), ends: toLocalInput(e.ends_at) }) }, [e, f])
   if (!f) return null
   const set = (k) => (ev) => setF((x) => ({ ...x, [k]: ev?.target ? (ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value) : ev }))
@@ -432,6 +434,11 @@ export function EditionEditor() {
   return (
     <div className="space-y-3">
       <H>Edição atual</H>
+      <Card className="p-3 space-y-2">
+        <p className="text-sm text-white">Transmissão ao vivo</p>
+        <Field label="Link do YouTube (vale para todos os jogos)"><input value={tv.url || ''} onChange={(ev) => setTv((v) => ({ ...v, url: ev.target.value }))} placeholder="https://youtube.com/live/..." /></Field>
+        {tv.on ? <button className="btn-danger w-full" onClick={() => salvaTv({ ...tv, on: false })}>Tirar do site</button> : <button className="btn-primary w-full" disabled={!tv.url} onClick={() => salvaTv({ ...tv, on: true })}>Colocar no ar no site</button>}
+      </Card>
       <div className="grid grid-cols-2 gap-2"><Field label="Nome"><input value={f.name} onChange={set('name')} /></Field><Field label="Subtítulo"><input value={f.subtitle || ''} onChange={set('subtitle')} /></Field></div>
       <div className="grid grid-cols-2 gap-2"><Field label="Ano"><input type="number" value={f.year} onChange={set('year')} /></Field><Field label="Nº da edição"><input type="number" value={f.number ?? ''} onChange={set('number')} /></Field></div>
       <div className="grid grid-cols-2 gap-2"><Field label="Início (contagem regressiva)"><input type="datetime-local" value={f.starts} onChange={set('starts')} /></Field><Field label="Término"><input type="datetime-local" value={f.ends} onChange={set('ends')} /></Field></div>

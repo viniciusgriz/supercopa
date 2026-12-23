@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Crown, Search, Trophy } from 'lucide-react'
 import { useData, useEdition } from '../lib/store'
-import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, scoreOf } from '../lib/compute'
+import { isDone, isLive, matchOrder, playerStats, ROLE_LABEL, roleText, scoreOf } from '../lib/compute'
 import { Avatar, Card, Crest, Empty, PageTitle, SectionTitle, StatTile, teamLabel, UnderTabs } from '../components/ui'
 import { Trajetoria, useAcervo } from './History'
-import { norm as normKey } from '../lib/acervo'
+import { edTitle, norm as normKey } from '../lib/acervo'
 import { Select } from '../components/motion'
 import { NotaBadge } from '../components/LiveLineup'
 import { notaConfig } from '../lib/live'
@@ -46,7 +46,7 @@ export function Players() {
               <Avatar player={p} size={44} />
               <div className="flex-1 min-w-0">
                 <p className="text-white font-semibold truncate flex items-center gap-1.5">{p.name}{r?.is_captain && <span className="text-[10px] font-black bg-amber-300 text-midnight rounded px-1 leading-4">C</span>}</p>
-                <p className="text-xs text-prata/60 flex items-center gap-1.5 mt-0.5">{t ? <><Crest team={t} size={14} />{teamLabel(t)} · {r?.is_gk ? 'Goleiro' : 'Linha'}</> : 'Fora da edição atual'}</p>
+                <p className="text-xs text-prata/60 flex items-center gap-1.5 mt-0.5">{t ? <><Crest team={t} size={14} />{teamLabel(t)} · {roleText(r)}</> : 'Fora da edição atual'}</p>
               </div>
               {r?.number != null && <span className="font-display font-black text-xl text-prata/40">{r.number}</span>}
             </Link>
@@ -111,13 +111,23 @@ export function PlayerPage() {
           {editions.length > 1 && (
             <div className="max-w-xs"><Select label="Edição" value={selected} onChange={setEdId} options={editions.map((e) => ({ value: e.id, label: e.subtitle || `${e.name} ${e.year}` }))} /></div>
           )}
-          <div className="grid grid-cols-3 gap-2">
+          {rec && (rec.G || rec.A || rec.T || rec.awards.length) ? (
+            <div>
+              <p className="text-[11px] uppercase tracking-widest text-prata/60 mb-2">Na história da Supercopa</p>
+              <div className="grid grid-cols-3 gap-2">
+                <StatTile label="Gols" value={rec.G} /><StatTile label="Assistências" value={rec.A} /><StatTile label="Títulos" value={titles.length + (rec.T || 0)} />
+              </div>
+              {rec.awards.length > 0 && <div className="flex flex-wrap gap-2 mt-2">{rec.awards.map((w, i) => <span key={i} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-xs">{w.label}, {edTitle(w.e)}</span>)}</div>}
+            </div>
+          ) : null}
+          <p className="text-[11px] uppercase tracking-widest text-prata/60 pt-1">Nesta edição</p>
+          {!(s?.J || s?.G || s?.A) ? <Card><Empty>Os números desta edição começam a contar no primeiro jogo.</Empty></Card> : <div className="grid grid-cols-3 gap-2">
             <StatTile label="Jogos" value={s?.J ?? 0} /><StatTile label="Gols" value={s?.G ?? 0} /><StatTile label="Assistências" value={s?.A ?? 0} />
             <StatTile label="Gols + assist." value={s?.GA ?? 0} /><StatTile label="Gols por jogo" value={(s?.media ?? 0).toFixed(2).replace('.', ',')} /><StatTile label="Craque da partida" value={s?.motm ?? 0} />
             <StatTile label="Amarelos" value={s?.ama ?? 0} /><StatTile label="Vermelhos" value={s?.ver ?? 0} />
             {showNota && s?.notas > 0 && <StatTile label={`Nota média · ${s.notas} ${s.notas === 1 ? 'jogo' : 'jogos'}`} value={s.nota.toFixed(2)} />}
-            {roster?.is_gk ? <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} /> : <StatTile label="Títulos" value={titles.length + (rec?.T || 0)} />}
-          </div>
+            {roster?.is_gk && <StatTile label="Sem sofrer gol" value={s?.cs ?? 0} />}
+          </div>}
           {awards.length > 0 && <div className="flex flex-wrap gap-2">{awards.map((a) => <span key={a.id} className="px-3 py-1.5 rounded-full bg-violeta/20 text-white text-sm">🏅 {a.name} {data.editions.find((e) => e.id === a.edition_id)?.year}</span>)}</div>}
           <Link to={`/comparar?a=${id}`} className="text-sm text-violeta block">Comparar com outro atleta</Link>
           <button onClick={() => setTab('historico')} className="text-sm text-violeta block">Ver histórico na Supercopa</button>

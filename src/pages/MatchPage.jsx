@@ -6,6 +6,7 @@ import { bracket, eventMinute, isDone, isLive, PHASE_LABEL, scoreOf } from '../l
 import { fmtDateTime, youtubeId } from '../lib/format'
 import { Avatar, Card, Crest, Empty, LiveClock, MatchRow, Tabs, TeamName } from '../components/ui'
 import { Bump } from '../components/motion'
+import { LiveStream } from './parts'
 import { LiveLineup, MatchStats, NotaBadge } from '../components/LiveLineup'
 import { EV, KEY_EVENTS, matchLive, notaConfig } from '../lib/live'
 
@@ -39,24 +40,24 @@ export default function MatchPage() {
       <Card className="p-5 relative overflow-hidden">
         <div className="absolute inset-0 opacity-25 pointer-events-none" style={{ background: `linear-gradient(90deg, ${home?.color_primary || '#10265D'}55, transparent 45%, transparent 55%, ${away?.color_primary || '#10265D'}55)` }} />
         <div className="relative text-center text-xs text-prata/70 mb-4">{PHASE_LABEL[m.phase]}{m.round ? ` · Rodada ${m.round}` : ''}{m.code && m.phase !== 'grupos' ? ` · ${m.code}` : ''}</div>
-        <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
           <Link to={home ? `/equipe/${home.id}` : '#'} className="flex flex-col items-center gap-2 text-center min-w-0">
             <Crest team={home} size={64} />
-            <span className="text-white font-semibold text-sm leading-tight"><TeamName team={home} label={m.home_label} provisional={!m.home_team_id && b?.home.provisional} /></span>
+            <span className="text-white font-semibold text-sm leading-tight w-full [&_span]:whitespace-normal"><TeamName team={home} label={m.home_label} provisional={!m.home_team_id && b?.home.provisional} /></span>
           </Link>
-          <div className="text-center px-2">
+          <div className="text-center px-1 pt-3">
             {started ? (
               <div className={`font-display font-black text-5xl tabular-nums ${isLive(m) ? 'text-white' : 'text-white'}`}><Bump value={gh} /><span className="text-prata/40 mx-2">:</span><Bump value={ga} /></div>
             ) : <div className="font-display font-black text-3xl text-prata/50">VS</div>}
             {m.pen_home != null && m.pen_away != null && <div className="text-xs text-prata/80 mt-1">Pênaltis {m.pen_home} × {m.pen_away}</div>}
             <div className="mt-2 text-sm">
               {isLive(m) ? <LiveClock match={m} /> : isDone(m) ? <span className="px-2.5 py-1 rounded-full bg-white/10 text-prata text-xs">Encerrado</span> :
-                m.status === 'adiado' ? <span className="text-amber-300 text-xs">Adiado</span> : <span className="text-prata/70 text-xs">{fmtDateTime(m.scheduled_at)}</span>}
+                m.status === 'adiado' ? <span className="text-amber-300 text-xs">Adiado</span> : <span className="text-prata/70 text-xs leading-snug block">{fmtDateTime(m.scheduled_at).split(' · ').map((x) => <span key={x} className="block">{x}</span>)}</span>}
             </div>
           </div>
           <Link to={away ? `/equipe/${away.id}` : '#'} className="flex flex-col items-center gap-2 text-center min-w-0">
             <Crest team={away} size={64} />
-            <span className="text-white font-semibold text-sm leading-tight"><TeamName team={away} label={m.away_label} provisional={!m.away_team_id && b?.away.provisional} /></span>
+            <span className="text-white font-semibold text-sm leading-tight w-full [&_span]:whitespace-normal"><TeamName team={away} label={m.away_label} provisional={!m.away_team_id && b?.away.provisional} /></span>
           </Link>
         </div>
         {evs.some((e) => e.type === 'gol' || e.type === 'gol_contra') && (
@@ -71,6 +72,8 @@ export default function MatchPage() {
           </div>
         )}
       </Card>
+
+      {isLive(m) && !m.youtube_url && <LiveStream />}
 
       {!motm && top && isLive(m) && (() => {
         const pl = ed.playerById.get(top[0])

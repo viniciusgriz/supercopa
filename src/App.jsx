@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Award, BarChart3, BookOpen, CalendarDays, GitBranch, History as HistoryIcon, Home as HomeIcon, Lock, Menu, Newspaper, Search, Share2, Shield, Table2, Users, UsersRound, WifiOff } from 'lucide-react'
 import { DataProvider, useData } from './lib/store'
@@ -18,7 +18,25 @@ import { History, HistoryEdition, AcervoPlayer } from './pages/History'
 import Regulation from './pages/Regulation'
 import { News, NewsItem } from './pages/News'
 
+const Placar = lazy(() => import('./pages/Placar'))
 const Admin = lazy(() => import('./admin/Admin'))
+
+// Se uma tela quebrar, só ela mostra o aviso: o resto do site continua de pé.
+class Seguro extends Component {
+  state = { erro: null }
+  static getDerivedStateFromError(erro) { return { erro } }
+  componentDidCatch(erro) { console.error(erro) }
+  render() {
+    if (!this.state.erro) return this.props.children
+    if (this.props.mudo) return null
+    return (
+      <div className="text-center py-20 text-prata">
+        <p>Essa tela não abriu direito.</p>
+        <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 rounded-full bg-eletrico text-white">Recarregar</button>
+      </div>
+    )
+  }
+}
 
 const SECTIONS = [
   ['/', 'Início', HomeIcon], ['/partidas', 'Partidas', CalendarDays], ['/classificacao', 'Classificação', Table2], ['/mata-mata', 'Mata-mata', GitBranch],
@@ -136,8 +154,9 @@ function Footer() {
 function Shell() {
   const { status, reload } = useData()
   const { pathname } = useLocation()
+  if (pathname.startsWith('/placar')) return <Seguro mudo><Suspense fallback={null}><Placar /></Suspense></Seguro>
   if (pathname.startsWith('/admin')) {
-    return <Suspense fallback={<Loading />}><Routes><Route path="/admin/*" element={<Admin />} /></Routes></Suspense>
+    return <Seguro><Suspense fallback={<Loading />}><Routes><Route path="/admin/*" element={<Admin />} /></Routes></Suspense></Seguro>
   }
   return (
     <div className="min-h-screen">
@@ -150,6 +169,7 @@ function Shell() {
           </div>
         ) : (
           <div key={pathname} className="route-in">
+          <Seguro>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/partidas" element={<Matches />} />
@@ -171,6 +191,7 @@ function Shell() {
             <Route path="/noticia/:id" element={<NewsItem />} />
             <Route path="*" element={<div className="py-20 text-center text-prata">Página não encontrada. <Link className="text-violeta" to="/">Voltar ao início</Link></div>} />
           </Routes>
+          </Seguro>
           </div>
         )}
       </main>

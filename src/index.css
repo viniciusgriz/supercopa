@@ -61,3 +61,8 @@ label > span { @apply text-xs text-prata/70 block mb-1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Placar da transmissão (#/placar) ---------- */
+html.overlay, html.overlay body { background: transparent !important; overflow: hidden; }
+@keyframes overlay-in { from { opacity: 0; transform: translateY(18%); } to { opacity: 1; transform: none; } }
+.overlay-in { animation: overlay-in .45s cubic-bezier(.2,.8,.2,1) both; }

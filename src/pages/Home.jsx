@@ -7,7 +7,7 @@ import { fmtDate, fmtTime } from '../lib/format'
 import { Grow } from '../components/motion'
 import { Avatar, Countdown, Crest, Empty, GroupsCard, MatchLine, matchMeta, Panel, StandingsTable, teamLabel, UnderTabs, ZoneLegend } from '../components/ui'
 import Pitch from '../components/Pitch'
-import { SponsorWall } from './parts'
+import { LiveStream, SponsorWall } from './parts'
 import { HallStrip } from './History'
 
 export default function Home() {
@@ -66,6 +66,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <LiveStream />
 
       {live.length > 0 && (
         <Panel icon={Radio} title="Ao vivo agora" className="live-card" bodyClass="divide-y divide-line/60">

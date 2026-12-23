@@ -10,6 +10,8 @@ export const PHASE_SHORT = { grupos: 'Classificação', quartas: 'Quartas', semi
 export const KNOCKOUT = ['quartas', 'semi', 'final', 'terceiro']
 export const ROLE_LABEL = { goleiro: 'Goleiro', fixo: 'Fixo', ala: 'Ala', meio: 'Meio-campista', pivo: 'Pivô', reserva: 'Reserva' }
 
+export const roleText = (r) => (r?.is_gk ? 'Goleiro' : ROLE_LABEL[r?.position] || 'Linha')
+
 export const isLive = (m) => m?.status === 'ao_vivo' || m?.status === 'intervalo'
 export const isDone = (m) => m?.status === 'encerrado'
 
